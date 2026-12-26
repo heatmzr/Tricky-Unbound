@@ -2,34 +2,19 @@
 
 <p align="center">
   <b>SSX Tricky on your Android phone</b>, plus tablets, Android TV and Meta Quest (VR).<br>
-  An unofficial fork based on <a href="https://github.com/GiZcesi/OpenTricky">OpenTricky</a> by GiZcesi.
+  An unofficial fork of <a href="https://github.com/GiZcesi/OpenTricky">OpenTricky</a> by GiZcesi. Formerly OpenTricky-Android.
 </p>
 
-> [!NOTE]
-> **This is not the official OpenTricky.** It is made separately, and the OpenTricky team doesn't support it.
-> For the PC game or online play, go to [OpenTricky](https://github.com/GiZcesi/OpenTricky) and ask there.
-> For these Android and Quest apps, ask [here](#help-and-bugs).
-> Before Alpha 2, this project was called OpenTricky-Android.
-
-> [!WARNING]
-> **Alpha.** This is early, work-in-progress code shared so that people can try it and help. Expect
-> bugs. Based on OpenTricky 0.1.12. Its newer 0.1.13 changes only the Windows launcher, which these apps
-> don't have; this project moves to it after Alpha 2.
-
 > [!IMPORTANT]
-> **You need your own game.** No disc image, music or video from the game is distributed: you need a
-> disc image (`.iso` or `.xiso`; Alpha 1 finds only `.iso`) of ***SSX Tricky* for the original Xbox, USA release**.
+> **Bring your own game:** you need a disc image (`.iso` or `.xiso`) of ***SSX Tricky* for the original Xbox, USA
+> release**. This is an early alpha, so expect bugs.
 
 ## Get it
 
-- **Download:** the APKs are on [Releases](https://github.com/heatmzr/Tricky-Unbound/releases). Each release
-  lists their checksums and the commit they were built from. A release may not have an app for every device
-  yet: then take the newest one that does. Then follow the guide for your device:
-  [phone or tablet](docs/android/INSTALL.md), [Meta Quest](docs/quest/INSTALL.md) or
+- **Download** the newest app for your device from [Releases](https://github.com/heatmzr/Tricky-Unbound/releases), then
+  follow its guide: [phone or tablet](docs/android/INSTALL.md), [Meta Quest](docs/quest/INSTALL.md) or
   [Android TV / Chromecast](docs/android-tv/INSTALL.md).
-- **Or build it yourself** from the source here (guides below).
-
-Please don't share your own builds: point people to the Releases page instead.
+- **Or build it yourself** with the guides below. Please share the Releases page, not your own builds.
 
 ## Devices
 
@@ -40,10 +25,9 @@ Please don't share your own builds: point people to the Releases page instead.
 | Meta Quest | on a big flat screen; the 3D views are not checked in this version, please leave them off | [Install](docs/quest/INSTALL.md) · [controls](docs/quest/CONTROLS.md) · [build](docs/quest/BUILDING.md) |
 | Android TV / Chromecast | runs on a Chromecast with Google TV at about 9–12 fps in races; speed work ongoing | [Install and build](docs/android-tv/INSTALL.md) |
 
-This repo is for Android and Quest. For the PC game, use [OpenTricky](https://github.com/GiZcesi/OpenTricky);
-for the Switch, use [OpenTrickyNX](https://github.com/DevCrashDay/OpenTrickyNX). The shared code still builds on
-Windows, for development and the PC VR test bench ([docs/building.md](docs/building.md)), but there are
-no PC or Switch releases here. [How the PC build differs from OpenTricky](docs/pc-differences.md).
+On a PC, play [OpenTricky](https://github.com/GiZcesi/OpenTricky); on a Switch,
+[OpenTrickyNX](https://github.com/DevCrashDay/OpenTrickyNX). The Windows build here is only for development
+([building](docs/building.md), [differences](docs/pc-differences.md)).
 
 ### Phone: what you need
 
@@ -82,32 +66,17 @@ It isn't an emulator. The game's own Xbox code is translated to C on a computer,
 stood in for the Xbox's graphics, sound and controllers on a PC run here on OpenGL ES, Android's sound and SDL,
 and on OpenXR for the headset. The app reads the pictures, music and videos from your own disc image.
 
-## Where it comes from
-
-- [OpenTricky](https://github.com/GiZcesi/OpenTricky) by GiZcesi (GPL-3.0-only), which continues
-  [SSX Tricky PC](https://github.com/MatiasRiveraC/SSX-Tricky-PC).
-- [OpenTrickyNX](https://github.com/DevCrashDay/OpenTrickyNX), the Switch port this tree started from.
-- [xboxrecomp](https://github.com/sp00nznet/xboxrecomp) (MIT; some files LGPL-2.1, derived from xemu).
-- People are credited in [CONTRIBUTORS.md](CONTRIBUTORS.md).
-
-OpenTricky's online play is closed source and isn't part of this tree. Builds from here play offline
-or over the local network.
-
-## Licence
-
-The project as a whole is **GPL-3.0-only** ([LICENSE](LICENSE)), as OpenTricky is. Files written for
-this fork are also available under **MIT** (marked `SPDX-License-Identifier: MIT`), so other projects can
-reuse them. Third-party code keeps its own licence (`port/third_party/`, `xboxrecomp/`).
-
 ## Help and bugs
 
-Open an [issue](https://github.com/heatmzr/Tricky-Unbound/issues) here. Say which device and which release you
-have, and what happened. Please don't attach game files or builds. Please don't report problems with these apps to
-OpenTricky: they are made here.
+Open an [issue](https://github.com/heatmzr/Tricky-Unbound/issues) here, not at OpenTricky. Say which device and release
+you have, and what happened. Please don't attach game files or builds.
 
-## Legal
+## Credits and licence
 
-- This is an unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, EA Canada, Microsoft,
-  Meta or Google. *SSX* and *SSX Tricky* are trademarks of Electronic Arts. Other names belong to their owners.
-- **No disc image, music or video from the game is distributed.**
-- It is based on OpenTricky, but isn't part of it. The OpenTricky name and logo belong to the OpenTricky project.
+- Built on [OpenTricky](https://github.com/GiZcesi/OpenTricky) (0.1.12),
+  [OpenTrickyNX](https://github.com/DevCrashDay/OpenTrickyNX) and
+  [xboxrecomp](https://github.com/sp00nznet/xboxrecomp). Everyone is credited in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+- [GPL-3.0-only](LICENSE), like OpenTricky. Files marked MIT can be reused under MIT; third-party code keeps its own
+  licence.
+- A fan project, not affiliated with Electronic Arts, Microsoft, Meta, Google or the OpenTricky team. *SSX* and
+  *SSX Tricky* are trademarks of Electronic Arts.
