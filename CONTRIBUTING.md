@@ -22,7 +22,7 @@ log (see the device's guide for where it is), but no game files.
 ## Licence of contributions
 
 The project as a whole is licensed under the GNU General Public License v3.0 only (`GPL-3.0-only`), as
-OpenTricky is. Files marked `SPDX-License-Identifier: MIT` are also available under MIT. Third-party code
+OpenTricky's public source is. Files marked `SPDX-License-Identifier: MIT` are also available under MIT. Third-party code
 (`port/third_party/`, `xboxrecomp/`) keeps its own licence.
 
 By submitting a contribution you agree that it is licensed under the licence of the file you change
