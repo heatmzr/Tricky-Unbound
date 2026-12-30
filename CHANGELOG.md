@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released yet
+
+- Now based on OpenTricky 0.1.13, plus the graphics files it published with 0.2.0. For these apps nothing should look or
+  play differently: 0.1.13's public changes are in the Windows launcher, and nothing here switches the new graphics code on.
+- What is new in OpenTricky 0.2.0, such as the first *SSX*, is not in its public source, so it is not here.
+
 ## Alpha 2 (android-alpha.2)
 
 A test build of the phone app ran a full race, the menus and the pause menu on a real phone, driven by scripted

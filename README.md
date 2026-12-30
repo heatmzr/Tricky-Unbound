@@ -73,7 +73,7 @@ you have, and what happened. Please don't attach game files or builds.
 
 ## Credits and licence
 
-- Built on [OpenTricky](https://github.com/GiZcesi/OpenTricky) (0.1.12),
+- Built on [OpenTricky](https://github.com/GiZcesi/OpenTricky) (its public source, 0.1.13),
   [OpenTrickyNX](https://github.com/DevCrashDay/OpenTrickyNX) and
   [xboxrecomp](https://github.com/sp00nznet/xboxrecomp). Everyone is credited in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 - [GPL-3.0-only](LICENSE), like OpenTricky. Files marked MIT can be reused under MIT; third-party code keeps its own

@@ -2,8 +2,8 @@
 
 This fork is for Android and Quest, and it publishes no PC builds: to play on a PC, use
 [OpenTricky](https://github.com/GiZcesi/OpenTricky). The shared code still builds on Windows, though, for development
-and for testing VR without a headset. This page says what such a build does differently from **OpenTricky 0.1.12**, the
-version this tree is based on. The compile check further down was made against 0.1.9.
+and for testing VR without a headset. This page says what such a build does differently from **OpenTricky 0.1.13**, the
+version this tree is based on and the newest whose source is public. The compile check further down was made against 0.1.9.
 
 ## In short
 
@@ -52,7 +52,7 @@ The files are in `port/src/`. `tvthin.c` (speed-ups for Android TV) is compiled 
 - **Online play.** OpenTricky's online play isn't in its public source, so it can't be built from here or from
   OpenTricky's repository. Local multiplayer above is separate and doesn't connect to it.
 
-The launcher is OpenTricky 0.1.12's, unchanged. It hasn't been built or tried from this tree yet, and its update check
+The launcher is OpenTricky 0.1.13's, plus 22 lines of this fork's. It hasn't been built or tried from this tree yet, and its update check
 looks at OpenTricky's releases, not this fork's.
 
 ## How the additions connect to the original code
@@ -116,12 +116,12 @@ These are on by default there and make the controls differ from OpenTricky on a 
 
 ## How much code that is
 
-Counted against OpenTricky 0.1.12, ignoring line endings and the translated game code:
+Counted against OpenTricky's public source (tag `v0.2.0`, which holds 0.1.13), ignoring line endings and the translated game code:
 
 | | Shared files changed | Lines | New files |
 |---|---|---|---|
-| Game side, `port/src/` | 19 of 72 | +1262 / −61 | 60 |
-| Engine, `xboxrecomp/src/` | 42 of 125 | +3314 / −509 | 28 |
+| Game side, `port/src/` | 21 of 72 | +1686 / −83 | 89 |
+| Engine, `xboxrecomp/src/` | 43 of 125 | +3348 / −510 | 28 |
 
 These totals cover every platform, and **much of it isn't this fork's work or isn't used on Windows**:
 
@@ -133,4 +133,4 @@ These totals cover every platform, and **much of it isn't this fork's work or is
   `vr_stereo.c`, `distfog.c`, `tvthin.c`, `alttracks.c`, `riderfiles.c`, `riderarena.c`, `knockdown.c`,
   `netplay/np_net.c` and `netplay/np_menu.c` (about 4,700 lines).
 
-To see the exact differences, compare this tree with OpenTricky's `v0.1.12` tag.
+To see the exact differences, compare this tree with OpenTricky's `v0.2.0` tag.
