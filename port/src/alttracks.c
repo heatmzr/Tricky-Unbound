@@ -833,6 +833,8 @@ void sub_00085BE0(void);            /* cFEState_ctor */
 void sub_00087300(void);            /* cFEState_BuildFramedList(textId, y, legend), ret 12 */
 void sub_000A6840(void);            /* cFE3DWText_ctor(state, list, font), ret 12 */
 void sub_00087350(void);            /* cFEState_LayoutList */
+void sub_00085510(void);            /* cFEState_OnFocusChanged(old, new item), ret 8 */
+void sub_000A3940(void);            /* Container_At(index), ret 4 */
 
 #define NUMPLY_VT    0x00196578u
 #define VENUE_VT     0x00198438u
@@ -1007,6 +1009,12 @@ static void picker_build(uint32_t s)
     MEM8(s + 0x24u) = 1;
     a[0] = (uint32_t)s_mountain;
     vcall(list, 0xACu, 1, a);                                    /* the cursor on the last choice */
+    /* LayoutList has started the first row's highlight and the line above only moves
+     * the cursor: move the highlight too, as the original's OnResume (0x099060). */
+    a[0] = 0;
+    a[0] = gcall(sub_000A3940, list + 0xF8u, 1, a);              /* the first row */
+    a[1] = MEM32(list + 0x120u);                                 /* the current one */
+    gcall(sub_00085510, s, 2, a);
     /* the title: the frame group's text widget showing NUMPLY_TITLE */
     g = MEM32(s + 0x38u);
     for (n = 0, p = g >= 0x1000u ? MEM32(g + 0x100u) : 0; p >= 0x1000u && p != g + 0x104u && n < 32;
