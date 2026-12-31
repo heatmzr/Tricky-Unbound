@@ -981,7 +981,8 @@ static void picker_build(uint32_t s)
 {
     uint32_t a[3], list, it, g, p;
     int i, n;
-    a[0] = NUMPLY_TITLE; a[1] = 0x43420000u; a[2] = 0x000Au;    /* 194.0f; legend: select, back */
+    float h = 134.0f + 30.0f * (float)picker_rows();             /* frame height: 194 for 2 rows, 30 more for each, as the game's lists */
+    a[0] = NUMPLY_TITLE; memcpy(&a[1], &h, 4); a[2] = 0x000Au;   /* legend: select, back */
     MEM8(s + 0x18u) = 0;                                         /* no Options here */
     gcall(sub_00087300, s, 3, a);
     list = MEM32(s + 0x34u);
