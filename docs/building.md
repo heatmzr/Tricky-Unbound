@@ -91,6 +91,49 @@ The launcher's build copies `ui/` and writes `THIRD-PARTY-LICENSES.txt` next to 
 
 `-g` keeps line information in the optimised build, which is what lets `addr2line` and the crash reporter name a generated line.
 
+## Linux (experimental)
+
+There is no Linux download, launcher or one-command build yet. These steps were followed on CachyOS (an Arch system) with
+GCC 16 and an Intel graphics chip. The Ubuntu package names have not been tried.
+
+1. Install the tools.
+
+   Arch, CachyOS:
+
+   ```bash
+   sudo pacman -S --needed git base-devel cmake sdl2-compat libepoxy python python-capstone
+   ```
+
+   Ubuntu 24.04, Debian:
+
+   ```bash
+   sudo apt install git cmake g++ pkg-config libsdl2-dev libepoxy-dev libgl-dev python3 python3-capstone
+   ```
+
+2. In the source folder, read your disc image and translate the game (about 3 minutes):
+
+   ```bash
+   python3 port/tools/extract_iso.py "/path/to/SSX Tricky (USA).iso" game_files
+   PYTHON=python3 bash port/tools/fork_regen.sh
+   ```
+
+3. Compile. It took 17 minutes with 3 compilers on a 2014 laptop. Each can need close to 2 GB of memory, so use a smaller
+   number after `-j` if memory runs out:
+
+   ```bash
+   cmake -S port -B port/build-linux -DCMAKE_BUILD_TYPE=Release
+   cmake --build port/build-linux -j 3
+   ```
+
+4. Put your disc image (`.iso` or `.xiso`) in `port/build-linux/`, beside `ssx_tricky`, and start the game:
+
+   ```bash
+   ./port/build-linux/ssx_tricky --play
+   ```
+
+You need a graphics driver with OpenGL 3.3. Keep the `romfs` folder beside the program. Saves go to `Saves/` there. There is no
+launcher, so settings are changed in a `settings.ini` beside the program.
+
 ## Running without the launcher
 
 ```bash

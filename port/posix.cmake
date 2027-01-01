@@ -393,3 +393,22 @@ if(NINTENDO_SWITCH)
                 "${CMAKE_NM}" "$<TARGET_FILE:${PROJECT_NAME}>" "${CMAKE_BINARY_DIR}/SSX Tricky.sym"
         VERBATIM)
 endif()
+
+# Host tests (no game, no window), as in CMakeLists.txt, which returns before
+# its own list for these builds:
+#   cmake -DSSX_BUILD_TESTS=ON ... ; cmake --build ... --target host_tests
+option(SSX_BUILD_TESTS "Build the host tests" OFF)
+if(SSX_BUILD_TESTS AND NOT ANDROID AND NOT NINTENDO_SWITCH)
+    add_executable(settings_test EXCLUDE_FROM_ALL tests/settings_test.c src/settings.c)
+    add_executable(grid_phase_test EXCLUDE_FROM_ALL tests/grid_phase_test.c)
+    add_executable(hud_anchor_test EXCLUDE_FROM_ALL tests/hud_anchor_test.c)
+    add_executable(hudfont_test EXCLUDE_FROM_ALL tests/hudfont_test.c)
+    add_executable(clock_test EXCLUDE_FROM_ALL tests/clock_test.c)
+    add_executable(np_check_test EXCLUDE_FROM_ALL tests/np_check_test.c)
+    add_custom_target(host_tests)
+    foreach(t settings_test grid_phase_test hud_anchor_test hudfont_test clock_test np_check_test)
+        target_include_directories(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${XBOXRECOMP_DIR}/src/nv2a)
+        target_link_libraries(${t} PRIVATE m pthread)
+        add_dependencies(host_tests ${t})
+    endforeach()
+endif()

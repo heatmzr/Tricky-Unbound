@@ -7,6 +7,7 @@
  *   gcc -O1 -I port/src/android port/android/tests/test_guide.c \
  *       port/src/android/ot_guide.c port/src/ot_guide_pages.c -lpthread -o build/test_guide && build/test_guide
  */
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

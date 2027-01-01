@@ -6,9 +6,13 @@
  *   gcc -std=c99 -Wall -Wextra -I port/src port/tests/settings_test.c port/src/settings.c \
  *       -lshell32 -lole32 -luuid -o settings_test.exe && ./settings_test.exe <scratch folder>
  *
- * (or cmake -DSSX_BUILD_TESTS=ON: target settings_test). The scratch folder
+ * (Linux: without the -l options; or cmake -DSSX_BUILD_TESTS=ON: target
+ * settings_test). The scratch folder
  * is created if missing; the test writes only inside it.
  */
+#ifndef _WIN32
+#define _GNU_SOURCE     /* setenv, with -std=c99 */
+#endif
 #include "settings.h"
 
 #include <stdio.h>
@@ -17,6 +21,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+/* posix/ot_posix.c has the real one; no test here looks beside the program. */
+int ot_exe_dir(char *out, size_t out_sz) { (void)out; (void)out_sz; return 0; }
 #endif
 
 static int s_fail, s_checks;
