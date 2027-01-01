@@ -3230,11 +3230,12 @@ void prepare_bug_report()
         }
     }
     z.push_back({ "README.txt",
-        "This zip was made by OpenTricky's launcher for a bug report.\n"
+        "This zip was made by the launcher of Tricky Unbound (a fork of OpenTricky)\n"
+        "for a bug report.\n"
         "It holds the launcher's and the game's logs, the settings (paths reduced to\n"
         "file names) and the last crash report, if any. It never holds the disc\n"
         "image or the saves. Nothing was sent: attach it to an issue on\n"
-        "https://github.com/GiZcesi/OpenTricky/issues if you want.\n" });
+        "https://github.com/heatmzr/Tricky-Unbound/issues if you want.\n" });
 
     const std::string name = "OpenTricky-bug-report-" + std::string(stamp) + ".zip";
     const std::string file = save_for_player(name, [&z](const std::string &f) { return ot_zip_write(f, z); });

@@ -57,8 +57,9 @@
 #ifndef SSX_BUILD_ID
 #define SSX_BUILD_ID "unknown"
 #endif
-#define ISSUES_URL      "https://github.com/GiZcesi/OpenTricky/issues"
-#define ISSUES_URL_W    L"https://github.com/GiZcesi/OpenTricky/issues"
+/* Our own page: a crash in this fork is not for OpenTricky's to answer. */
+#define ISSUES_URL      "https://github.com/heatmzr/Tricky-Unbound/issues"
+#define ISSUES_URL_W    L"https://github.com/heatmzr/Tricky-Unbound/issues"
 #define REPORT_WAIT_MS  30000u      /* faulting thread waits this long at most */
 #define RING_SIZE       (128u * 1024u)
 #define MAX_HANG_REPORTS 3
@@ -1019,7 +1020,7 @@ static void report_header(const char *kind)
     tadd("SSX Tricky -- %s report\n", kind);
     tadd("Attach this whole folder to a bug report: %s\n\n", ISSUES_URL);
     tadd("Date:      %04u-%02u-%02u %02u:%02u:%02u\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-    tadd("Build:     OpenTricky " OT_VERSION ", %s (exe timestamp 0x%08lX)\n", SSX_BUILD_ID, (unsigned long)nt->FileHeader.TimeDateStamp);
+    tadd("Build:     Tricky Unbound, based on OpenTricky " OT_VERSION ", %s (exe timestamp 0x%08lX)\n", SSX_BUILD_ID, (unsigned long)nt->FileHeader.TimeDateStamp);
     if (s_game_started) tadd("Game time: %llu s since the game started\n", up / 1000u);
     else                tadd("Game time: not started (launcher or start-up)\n");
     tadd("%s", s_system);
