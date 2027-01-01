@@ -47,6 +47,13 @@ HRESULT d3d8_CreateTextureWithData(UINT Width, UINT Height, UINT Levels, D3DFORM
         memcpy(lr.pBits, level_bits[i], (size_t)rows * (UINT)lr.Pitch);
         t->lpVtbl->UnlockRect(t, i);
     }
+    /* As on Direct3D 11, no level-0 copy for the texture's life: nothing
+     * locks these again. XBOX_GL_KEEP_TEXCOPY=1 (diagnostic) keeps it. */
+    {
+        static int keep = -1;
+        if (keep < 0) { const char *e = getenv("XBOX_GL_KEEP_TEXCOPY"); keep = e && e[0] == '1'; }
+        if (!keep) gld_texture_seal(t);
+    }
     *ppTex = t;
     return S_OK;
 }

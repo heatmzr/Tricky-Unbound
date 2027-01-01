@@ -429,6 +429,17 @@ HRESULT gld_texture_create(UINT w, UINT h, UINT levels, D3DFORMAT fmt, IDirect3D
     return S_OK;
 }
 
+void gld_texture_seal(IDirect3DTexture8 *tex)
+{
+    GldTexture *t = (GldTexture *)tex;
+    UINT i;
+    SDL_AtomicLock((SDL_SpinLock *)&t->pending_lock);
+    t->immutable = 1;
+    for (i = 0; i < t->levels; i++)
+        if (!(t->dirty & (1u << i))) { free(t->lvl[i]); t->lvl[i] = NULL; }
+    SDL_AtomicUnlock((SDL_SpinLock *)&t->pending_lock);
+}
+
 /* See d3d8_xbox.h: BGRA levels, tightly packed; never lockable. */
 HRESULT d3d8_CreateTextureFromLevels(UINT Width, UINT Height, UINT Levels,
                                      const void *const *level_bits, IDirect3DTexture8 **ppTex)

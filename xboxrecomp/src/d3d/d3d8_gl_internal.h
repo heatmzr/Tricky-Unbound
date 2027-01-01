@@ -99,8 +99,9 @@ typedef struct GldTexture {
 #endif
     /* CPU copies. lvl[0] is the long-lived level-0 copy (LockRect reads it
      * back, as D3D11's sys_mem); other levels live until uploaded. An
-     * immutable texture (d3d8_CreateTextureFromLevels) keeps nothing after
-     * its upload and refuses LockRect. */
+     * immutable texture (d3d8_CreateTextureFromLevels, and
+     * d3d8_CreateTextureWithData through gld_texture_seal) keeps nothing
+     * after its upload and refuses LockRect. */
     BYTE    *lvl[GLD_MAX_LEVELS];
     UINT     pitch0;
     unsigned dirty;                   /* bit i: level i waits for upload */
@@ -118,6 +119,8 @@ enum { GLES_CONV_NONE = 0, GLES_CONV_1555, GLES_CONV_4444, GLES_CONV_DXT };
 
 /* Create a texture with GL storage made on the GL thread; any thread. */
 HRESULT gld_texture_create(UINT w, UINT h, UINT levels, D3DFORMAT fmt, IDirect3DTexture8 **out);
+/* No more LockRect: drop the CPU copies, now or after their upload; any thread. */
+void    gld_texture_seal(IDirect3DTexture8 *tex);
 /* Upload whatever is pending and return the GL name (GL thread only). */
 GLuint  gld_texture_ensure(IDirect3DBaseTexture8 *t);
 /* A GL-only RGBA8 texture wrapped as IDirect3DTexture8 (GL thread). */
