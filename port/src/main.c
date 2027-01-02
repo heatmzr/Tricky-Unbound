@@ -53,6 +53,7 @@
 #include "hostui.h"
 #include "controls.h"
 #include "pad_sdl.h"
+#include "sticklights.h"
 #include "crashreport.h"
 /* NV2A DAC palette trap (nv2a/nv2a_mmio_hook.c). */
 #include <stdbool.h>
@@ -1660,6 +1661,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         xbox_profile_start_from_env();
     }
     printf("Xbox memory mapped. Offset: 0x%llX\n", (unsigned long long)g_xbox_mem_offset);
+    sticklights_start();                /* OT_PAD_LIGHTS: a handheld's own stick lights */
 
     /* Step 3: Initialize Xbox kernel */
     printf("Initializing Xbox kernel replacement...\n");
@@ -1836,6 +1838,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     printf("\nGame returned. Cleaning up...\n");
 
     /* Cleanup */
+    sticklights_stop();
     xbox_kernel_shutdown();
     xbox_MemoryLayoutShutdown();
     free(xbe_data);

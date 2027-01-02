@@ -19,6 +19,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "../../xboxrecomp/src/kernel/xbox_big_arena.h"  /* XBOX_RAM_SPAN */
 /* Guest memory: MEM32 where recomp/recomp_types.h is in (it has no include
  * guard, so it is not included here); else the same mapping, host side. */
 #ifdef MEM32
@@ -31,7 +32,7 @@ extern ptrdiff_t g_xbox_mem_offset;
 static inline int otrm_ok(uint32_t p)
 {
     p &= 0x7FFFFFFFu;                       /* the uncached alias 0x8xxxxxxx */
-    return p >= 0x10000u && p < 0x04000000u - 0x200u && !(p & 3u);   /* 64 MB guest RAM */
+    return p >= 0x10000u && p < XBOX_RAM_SPAN - 0x200u && !(p & 3u);   /* 64 MB guest RAM */
 }
 static inline uint32_t otrm_rd(uint32_t p) { return otrm_ok(p) ? OTRM_MEM32(p & 0x7FFFFFFFu) : 0u; }
 static inline uint32_t otrm_ptr(uint32_t p)

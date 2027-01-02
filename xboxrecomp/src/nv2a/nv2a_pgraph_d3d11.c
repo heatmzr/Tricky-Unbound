@@ -714,6 +714,7 @@ void pgraph_d3d11_report_ignored(void)
  * the periodic [LIVE-PB] stats (the process is usually killed, so an atexit
  * report alone would never be seen). */
 #define NV2A_PASS_TAG_MAGIC 0x5358u     /* PASS_TAG_MAGIC, port/src/pass_tags.h */
+int pgraph_d3d11_presenting_early;      /* fork: this present did not wait for the title's flip */
 int d3d8_HostNoDraw(void);              /* d3d8_device.c: a hidden game draws nothing, in every build */
 #define NOP_HIST_SLOTS 64
 static struct {
@@ -5283,6 +5284,13 @@ static void vl_draw_seen(const uint32_t *indices, uint32_t start, int cur_view)
     g_vl.sky_run = 0;
 }
 
+/* Fork (courselight.c, a course pack's light.txt `ground`): the terrain's stage-2
+ * constant (final combiner 1B080B00; the game's FF9999B2 multiplies the lit snow
+ * after stage 1 has clamped it), replaced for that pack. 0 = the game's own. */
+static uint32_t s_terrain_k0;
+void nv2a_set_terrain_k0(uint32_t argb) { s_terrain_k0 = argb; }
+#define TERRAIN_K0(st) ((st) == 2 && s_terrain_k0 && g_pg.spec_fog_cw0 == 0x1B080B00u ? s_terrain_k0 : g_pg.comb_factor0[st])
+
 /* K = M^-1 S: scene pixel (x + 0.5, y + 0.5, depth, 1) -> the space M maps
  * to clip; and that space's eye (clip (0, 0, 1, 0)). 0 if M is singular. */
 static int vl_unproject(const float m[4][4], const double S[16], double K[16], float eye[3])
@@ -6527,7 +6535,7 @@ static void draw_program(const uint32_t *indices, uint32_t start, uint32_t count
                 (dst)[1] = g_u8f[((v) >> 8) & 0xFF]; (dst)[2] = g_u8f[(v) & 0xFF]; \
                 (dst)[3] = g_u8f[((v) >> 24) & 0xFF]; } while (0)
             for (st = 0; st < 8; st++) {
-                ARGB4(pc.c0[st], g_pg.comb_factor0[st]);
+                ARGB4(pc.c0[st], TERRAIN_K0(st));
                 ARGB4(pc.c1[st], g_pg.comb_factor1[st]);
             }
             ARGB4(pc.c0[8], g_pg.specular_fog_factor[0]);
@@ -6543,7 +6551,7 @@ static void draw_program(const uint32_t *indices, uint32_t start, uint32_t count
             (dst)[1] = (((v) >> 8) & 0xFF) / 255.0f; (dst)[2] = ((v) & 0xFF) / 255.0f; \
             (dst)[3] = (((v) >> 24) & 0xFF) / 255.0f; } while (0)
         for (st = 0; st < 8; st++) {
-            ARGB4(pc.c0[st], g_pg.comb_factor0[st]);
+            ARGB4(pc.c0[st], TERRAIN_K0(st));
             ARGB4(pc.c1[st], g_pg.comb_factor1[st]);
         }
         ARGB4(pc.c0[8], g_pg.specular_fog_factor[0]);
@@ -7978,6 +7986,7 @@ int pgraph_d3d11_method(int subchannel, uint32_t method, uint32_t param)
             if (++rc == 400) pgraph_d3d11_report_ignored();
         }
         if (g_pg.draws_since_present > 0 && !pgraph_d3d11_flipping()) {
+            pgraph_d3d11_presenting_early = pgraph_d3d11_early_present(1, g_pg.draws_since_present);
             occ_image_end();
             g_pg.draws_since_present = 0;
             g_pg.frame_no++;
@@ -7986,6 +7995,7 @@ int pgraph_d3d11_method(int subchannel, uint32_t method, uint32_t param)
             hud_image_done();
             d3d8_NoteRenderedFrame();     /* the title's draws, not a video frame */
             d3d8_PresentFrame();
+            pgraph_d3d11_presenting_early = 0;
             eye_after_present();
         }
         if (dev) {
@@ -8404,12 +8414,40 @@ void pgraph_d3d11_test_quad(void)
 }
 
 /* True while the title is flipping render surfaces (one seen in the last
- * 250 ms): presents then belong to the flips, not to clears or timers --
- * video frames included (each flips the surface it was written
- * into; they needed timed presents before). */
+ * XBOX_FLIP_HOLD_MS): presents then belong to the flips, not to clears or
+ * timers -- video frames included (each flips the surface it was written
+ * into; they needed timed presents before).
+ * Fork: 1000 ms, formerly 250 (XBOX_FLIP_HOLD_MS=250 = as before). A frame
+ * that takes longer than this is shown half drawn, often as the black of its
+ * clear: on a slow PC the menus came near 250 ms a frame. */
 int pgraph_d3d11_flipping(void)
 {
-    return g_pg.flip_mode && GetTickCount64() - g_pg.last_flip_ms < 250;
+    static unsigned hold;
+    if (!hold) {
+        const char *e = getenv("XBOX_FLIP_HOLD_MS");
+        int v = e && e[0] ? atoi(e) : 1000;
+        hold = (unsigned)(v < 50 ? 50 : v > 5000 ? 5000 : v);
+    }
+    return g_pg.flip_mode && GetTickCount64() - g_pg.last_flip_ms < hold;
+}
+
+/* Fork: a present that did not wait for the flip of a flipping title, so the
+ * image may be half drawn. by: 1 = a clear, 2 = the pump's timer. Returns
+ * whether it is one; XBOX_FLIP_LOG=1 or XBOX_LOG_STATS=1 says so in the log
+ * (each one, or every 50th). */
+int pgraph_d3d11_early_present(int by, unsigned draws)
+{
+    static unsigned long long n[3];
+    static int flog = -1;
+    if (!g_pg.flip_mode || !draws) return 0;
+    if (flog < 0) { const char *e = getenv("XBOX_FLIP_LOG"); flog = e && e[0] == '1'; }
+    n[by == 2 ? 2 : 1]++;
+    if (flog || (xbox_log_stats() && (n[1] + n[2]) % 50 == 1))
+        fprintf(stderr, "[EARLY] shown %llu ms after the last flip, by %s, %u draws in "
+                "(so far: clear %llu, timer %llu)\n",
+                (unsigned long long)(GetTickCount64() - g_pg.last_flip_ms),
+                by == 2 ? "the timer" : "a clear", draws, n[1], n[2]);
+    return 1;
 }
 
 /* Draws translated since the last present (XBOX_FLIP_LOG timelines). */

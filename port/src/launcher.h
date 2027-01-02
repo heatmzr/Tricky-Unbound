@@ -74,7 +74,6 @@ typedef struct LauncherConfig {
     char alt_tracks[24];  /* XBOX_ALTTRACKS: "off" (default) or a track pack folder name (alttracks.h) */
     char alt_lift[32];    /* XBOX_ALTTRACKS_LIFT: "off" (default) or a lift id of the pack (alttracks.h) */
     int  alt_liftride;    /* XBOX_ALTTRACKS_LIFTRIDE: 0 (default) or 1, lift to lift (alttracks.h) */
-    int  xmas_hats;       /* XBOX_XMAS_HATS: 0 auto (default, in December), 1 on, 2 off (xmashats.h) */
     int  custom_look;     /* XBOX_CUSTOM_LOOK: 0 (default) or 1, "Custom Look" in Options (customlook.h) */
     int  guide;           /* OT_TOUCH_GUIDE, OT_VR_GUIDE: 0 off (default), 1 once, 2 every start, 3 hints only (extras.h) */
     int  far_land;        /* XBOX_FAR_LAND: 0 (default) or 1 (farland.h) */

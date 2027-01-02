@@ -148,7 +148,6 @@ set(GAME_SOURCES
     src/hostui.c
     src/recomp_manual.c
     src/rider_solid.c
-    src/xmashats.c
     src/pass_tags.c
     src/fps_cap.c
     src/aspect.c
@@ -157,6 +156,10 @@ set(GAME_SOURCES
     src/riderfiles.c
     src/customlook.c
     src/extras.c
+    src/guestrider.c
+    src/casts.c
+    src/castvoice.c
+    src/filmcap.c
     src/drawdist.c
     src/distfog.c
     src/farland.c
@@ -173,13 +176,27 @@ set(GAME_SOURCES
     src/hud_anchor.c
     src/perf_hooks.c
     src/netplay/np_net.c
+    src/ot_racelog.c
     src/netplay/np_menu.c
     src/frame_clock.c
     src/riderlod.c
     src/riderarena.c
     src/tvthin.c       # TV-only race-tick savings, off unless OT_TV_CRT / OT_TV_THIN
+    src/padlight.c     # the pad lights follow the rider, off unless OT_PAD_LIGHTS
+    src/sticklights.c  # a handheld's stick lights, off unless OT_PAD_LIGHTS
+    src/tapwin.c       # the menus by touch on Windows, off unless OT_TAPMENU
     src/shadowvb.c
+    src/partloop.c
+    src/texfree.c
+    src/texforget.c
+    src/riderparts.c
     src/weather.c
+    src/courselight.c
+    src/s3link.c
+    src/s3fill.c
+    src/autopilot.c
+    src/s3tex.c
+    src/packgate.c
     src/extras_off.c
     src/xapi_input_hle.c
     src/recomp/recomp_probe.c

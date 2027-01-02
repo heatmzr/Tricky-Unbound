@@ -24,6 +24,7 @@
 
 #include "platform/xbox_winnt.h"
 #include <stdint.h>
+#include "xbox_big_arena.h"  /* XBOX_BIG_ARENA */
 
 #ifdef __cplusplus
 extern "C" {
@@ -64,13 +65,17 @@ extern "C" {
  * With those three corrected the title's own demand fits in 64 MB the way it
  * does on the console: ~3.1 MB of image and stack, the 53.1 MB arena, and
  * ~7 MB of contiguous surfaces allocated downward from the top. */
+#if XBOX_BIG_ARENA
+#define XBOX_TOTAL_RAM          XBOX_BIG_TOTAL_RAM
+#else
 #define XBOX_TOTAL_RAM          (140 * 1024 * 1024)
+#endif
 #define XBOX_GPU_RESERVED       (4 * 1024 * 1024)   /* ~4 MB for GPU */
 
 /** The address ceiling the GPU can reach. The title masks every address
  *  it gives the GPU with 0x03FFFFFF, so anything above this is invisible
  *  to it no matter how much RAM this port maps. */
-#define XBOX_GPU_VISIBLE_END    (64u * 1024u * 1024u)
+#define XBOX_GPU_VISIBLE_END    XBOX_RAM_SPAN  /* 64 MB; 128 MB with XBOX_BIG_ARENA */
 
 /* GPU instance memory (MmClaimGpuInstanceMemory). The console keeps it at
  * the top of RAM and hands the title a pointer to its END; the title claims
@@ -90,8 +95,8 @@ extern "C" {
  * pointers, and frees D3D buffers as `physical | 0x80000000`). */
 static inline uint32_t xbox_fold_ram_alias(uint32_t va)
 {
-    if (va >= 0x80000000u && va < 0x84000000u) return va & 0x7FFFFFFFu;
-    if (va >= 0xF0000000u && va < 0xF4000000u) return va & 0x03FFFFFFu;
+    if (va >= 0x80000000u && va < 0x80000000u + XBOX_RAM_SPAN) return va & 0x7FFFFFFFu;
+    if (va >= 0xF0000000u && va < 0xF0000000u + XBOX_RAM_SPAN) return va & XBOX_RAM_MASK;
     return va;
 }
 
@@ -156,7 +161,7 @@ ptrdiff_t xbox_GetMemoryOffset(void);
 /** Base VA for kernel data exports (XboxHardwareInfo, XboxKrnlVersion, etc.)
  *  These are kernel exports that are DATA, not functions. The game reads
  *  their thunk entries and dereferences them to access the data. */
-#define XBOX_KERNEL_DATA_BASE   0x04100000
+#define XBOX_KERNEL_DATA_BASE   (0x04100000 + XBOX_HIGH_BLOCK_UP)
 #define XBOX_KERNEL_DATA_SIZE   4096   /* 4 KB - plenty for all data exports */
 
 /** Adjacent 4 KB page holding the synthetic Xbox-kernel PE header that
@@ -169,7 +174,7 @@ ptrdiff_t xbox_GetMemoryOffset(void);
  *  large enough to reach it (confirmed live). recomp_types.h's
  *  xbox_resolve_uncached_alias redirects Xbox VA 0x80010000-0x80010FFF
  *  here before applying its normal top-bit uncached-alias mask. */
-#define XBOX_FAKE_KERNEL_HEADER_VA   0x04101000
+#define XBOX_FAKE_KERNEL_HEADER_VA   (0x04101000 + XBOX_HIGH_BLOCK_UP)
 #define XBOX_FAKE_KERNEL_HEADER_SIZE 4096
 
 /* ================================================================
@@ -195,7 +200,7 @@ ptrdiff_t xbox_GetMemoryOffset(void);
  * Set XBOX_PROTECT_LOWPAGE=1 to fault on access instead, when the goal is to
  * find the writer rather than survive it.
  */
-#define XBOX_NULL_PAGE_VA    0x04102000
+#define XBOX_NULL_PAGE_VA    (0x04102000 + XBOX_HIGH_BLOCK_UP)
 #define XBOX_NULL_PAGE_SIZE  4096
 
 /* ================================================================
@@ -241,7 +246,7 @@ ptrdiff_t xbox_GetMemoryOffset(void);
  * its own KPCR. Sharing either one is what sent _threadstartex into a ~4 GB
  * memcpy.
  */
-#define XBOX_TIB_POOL_VA    0x04110000
+#define XBOX_TIB_POOL_VA    (0x04110000 + XBOX_HIGH_BLOCK_UP)
 #define XBOX_TIB_SIZE       0x800     /* KPCR + KTHREAD + TlsData per thread */
 #define XBOX_TIB_MAX        64        /* 0x4110000-0x4130000, above the GPU line */
 #define XBOX_TIB_POOL_SIZE  (XBOX_TIB_SIZE * XBOX_TIB_MAX)
@@ -341,7 +346,7 @@ uint32_t xbox_tib_alloc_for_thread(uint32_t stack_base, uint32_t stack_limit);
  *  grew straight through the TIB pool, destroying per-thread SEH and TLS
  *  state -- the title stopped booting after 28 allocations, reading its own
  *  0xDEADC0DE poison. The block moves as a unit, relative spacing intact. */
-#define XBOX_STACK_BASE     0x04140000
+#define XBOX_STACK_BASE     (0x04140000 + XBOX_HIGH_BLOCK_UP)
 
 /** Initial ESP value (top of stack, 16-byte aligned). */
 #define XBOX_STACK_TOP      (XBOX_STACK_BASE + XBOX_STACK_SIZE - 16)
@@ -355,7 +360,7 @@ uint32_t xbox_tib_alloc_for_thread(uint32_t stack_base, uint32_t stack_limit);
 
 /** Where non-GPU allocations continue once the low region is full. Must clear
  *  the kernel data area, TIB pool and stack, which now live above the line. */
-#define XBOX_HEAP_SPILL_BASE 0x04240000
+#define XBOX_HEAP_SPILL_BASE (0x04240000 + XBOX_HIGH_BLOCK_UP)
 
 /** Smallest unconstrained allocation still served from the GPU-visible low
  *  region.

@@ -43,6 +43,7 @@ int d3d8_VideoFrameNow(void);           /* d3d8_gl_device.c */
 #include <GLES3/gl3.h>
 
 #include "ot_posix.h"
+#include "padlight.h"          /* the pad lights follow the rider (OT_PAD_LIGHTS) */
 #include "recomp/recomp_types.h"
 #include "ot_touch.h"
 #include "ot_padrumble.h"     /* one rumble state per controller */
@@ -69,6 +70,8 @@ __attribute__((constructor)) static void phone_hints(void)
 static jclass    s_cls;
 static jmethodID s_m_haptic, s_m_phone_rumble, s_m_pad_rumble, s_m_insets;
 static jmethodID s_m_pad_rumble1;               /* padRumbleOne: one pad */
+static jmethodID s_m_pad_light;                 /* padLight: a pad's lights through Android */
+static jmethodID s_m_pad_light_caps;            /* padLightCaps: what they can do */
 
 static void java_init(void)
 {
@@ -90,6 +93,10 @@ static void java_init(void)
     if (s_cls) {                                /* looked up apart: an older Java lacks it */
         s_m_pad_rumble1 = (*env)->GetStaticMethodID(env, s_cls, "padRumbleOne", "(IIIII)V");
         if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); s_m_pad_rumble1 = NULL; }
+        s_m_pad_light = (*env)->GetStaticMethodID(env, s_cls, "padLight", "(IIIII)V");
+        if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); s_m_pad_light = NULL; }
+        s_m_pad_light_caps = (*env)->GetStaticMethodID(env, s_cls, "padLightCaps", "(III)I");
+        if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); s_m_pad_light_caps = NULL; }
     }
     (*env)->DeleteLocalRef(env, c);
     (*env)->DeleteLocalRef(env, act);
@@ -167,6 +174,81 @@ static void java_pad_rumble(int vendor, int product, int nth, int lo, int hi)
     else if (s_m_pad_rumble)
         (*env)->CallStaticVoidMethod(env, s_cls, s_m_pad_rumble, (jint)lo, (jint)hi);
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
+/* ── The pad lights (padlight.c, OT_PAD_LIGHTS): SDL sets them on a pad it
+ * drives itself (a DualSense on USB); over Bluetooth Android's driver has
+ * the lights and Java sets them (Android 12 and later: LightsManager). ── */
+static void java_pad_light(int vendor, int product, int nth, const PadLightOut *o)
+{
+    JNIEnv *env;
+    int argb = (int)(0xFF000000u | (uint32_t)o->r << 16 | (uint32_t)o->g << 8 | o->b);
+    if (!s_cls || !s_m_pad_light || !(env = (JNIEnv *)SDL_AndroidGetJNIEnv())) return;
+    (*env)->CallStaticVoidMethod(env, s_cls, s_m_pad_light, (jint)vendor, (jint)product, (jint)nth, (jint)argb, (jint)o->lights);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
+static SDL_JoystickID s_light_pad[PADLIGHT_PLAYERS];   /* player k's pad (instance id + 1), 0 none */
+static int s_light_n;                                  /* pads counted (controllers()) */
+static SDL_JoystickID s_caps_id[8];                    /* pads asked what their lights can do (id + 1) ... */
+static unsigned s_caps[8];                             /* ... and the answer (padlight_device_caps) */
+
+/* What a pad's lights can do, asked once when it connects: SDL's own (a
+ * DualSense on USB: the light bar and, as SDL2 has no query for them, the
+ * player lights of a PS5 pad), else Android's (LightsManager, 12 and later). */
+static unsigned pad_light_caps(SDL_GameController *gc)
+{
+    unsigned c = 0;
+    int vendor, product, nth;
+    JNIEnv *env;
+    if (SDL_GameControllerHasLED(gc)) {
+        c |= PADLIGHT_CAP_COLOUR;
+        if (SDL_GameControllerGetType(gc) == SDL_CONTROLLER_TYPE_PS5) c |= PADLIGHT_CAP_ROW;
+        return c;
+    }
+    if (s_cls && s_m_pad_light_caps && pad_key(gc, &vendor, &product, &nth) &&
+        (env = (JNIEnv *)SDL_AndroidGetJNIEnv()) != NULL) {
+        jint r = (*env)->CallStaticIntMethod(env, s_cls, s_m_pad_light_caps, (jint)vendor, (jint)product, (jint)nth);
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        else c = (unsigned)r & (PADLIGHT_CAP_COLOUR | PADLIGHT_CAP_ROW);
+    }
+    return c;
+}
+
+int padlight_device_caps(unsigned caps[PADLIGHT_PLAYERS])
+{
+    int k, j, n = 0;
+    for (k = 0; k < PADLIGHT_PLAYERS; k++) {
+        caps[k] = 0;
+        for (j = 0; s_light_pad[k] && j < 8; j++)
+            if (s_caps_id[j] == s_light_pad[k]) caps[k] = s_caps[j];
+        if (caps[k]) n++;
+    }
+    return n;
+}
+
+/* Every frame: the light changes only when padlight.c says so. */
+static void pad_lights(void)
+{
+    static SDL_JoystickID had[PADLIGHT_PLAYERS];
+    static int index[PADLIGHT_PLAYERS];      /* the player lights last set, -100 not yet */
+    uint32_t now = SDL_GetTicks();
+    int k;
+    for (k = 0; k < PADLIGHT_PLAYERS; k++) {
+        SDL_GameController *gc = s_light_pad[k] ? SDL_GameControllerFromInstanceID(s_light_pad[k] - 1) : NULL;
+        PadLightOut o;
+        int n = s_light_n < PADLIGHT_PLAYERS ? s_light_n : PADLIGHT_PLAYERS;
+        if (s_light_pad[k] != had[k]) { had[k] = s_light_pad[k]; padlight_reset(k); index[k] = -100; }
+        if (!gc || !padlight_for_player(k, n, now, &o)) continue;
+        if ((o.lights == PADLIGHT_NUMBER ? k : o.lights) != index[k]) {   /* only on a change */
+            index[k] = o.lights == PADLIGHT_NUMBER ? k : o.lights;
+            SDL_GameControllerSetPlayerIndex(gc, index[k]);
+        }
+        if (SDL_GameControllerSetLED(gc, o.r, o.g, o.b) != 0) {
+            int vendor, product, nth;
+            if (pad_key(gc, &vendor, &product, &nth)) java_pad_light(vendor, product, nth, &o);
+        }
+    }
 }
 
 int __real_SDL_GameControllerRumble(SDL_GameController *c, Uint16 lo, Uint16 hi, Uint32 ms);
@@ -337,12 +419,22 @@ static void controllers(void)
          * the touch controls. Count only what has a real left stick. */
         if (gc && (!SDL_GameControllerHasAxis(gc, SDL_CONTROLLER_AXIS_LEFTX) ||
                    SDL_JoystickNumAxes(SDL_GameControllerGetJoystick(gc)) < 2)) continue;
+        if (n < PADLIGHT_PLAYERS) s_light_pad[n] = gc ? id + 1 : 0;   /* the nth pad: player n */
         n++;
         if (!gc) continue;
         for (k = 0; k < 8; k++) if (lit[k] == id + 1) done = 1;
         if (done) continue;
         for (k = 0; k < 8 && lit[k]; k++) {}
         if (k < 8) lit[k] = id + 1;
+        {   /* what its lights can do (the "Controller lights" setting) */
+            int m;
+            for (m = 0; m < 8 && s_caps_id[m]; m++) {}
+            if (m == 8) { memmove(s_caps_id, s_caps_id + 1, sizeof s_caps_id - sizeof *s_caps_id); memmove(s_caps, s_caps + 1, sizeof s_caps - sizeof *s_caps); m = 7; }
+            s_caps_id[m] = id + 1;
+            s_caps[m] = pad_light_caps(gc);
+            printf("[phone] controller lights: %s%s\n", s_caps[m] & PADLIGHT_CAP_COLOUR ? "colour" : "none",
+                   s_caps[m] & PADLIGHT_CAP_ROW ? " + player lights" : "");
+        }
         /* the light bar: snow blue-white; nothing happens on pads without one */
         SDL_GameControllerSetLED(gc, 0x40, 0xA0, 0xFF);
         printf("[phone] controller \"%s\" (%s, %s)\n", SDL_GameControllerName(gc),
@@ -354,6 +446,8 @@ static void controllers(void)
         last = n;
     }
     ot_touch_set_hidden(n > 0);
+    for (i = n; i < PADLIGHT_PLAYERS; i++) s_light_pad[i] = 0;
+    s_light_n = n;
 }
 
 /* ── Testing in the Android Emulator only: OT_PHONE_GLES_MINOR=1 ───────
@@ -448,6 +542,7 @@ void __wrap_SDL_GL_SwapWindow(SDL_Window *w)
     if (frame % 30u == 0u) { controllers(); read_insets(ins); }
     frame++;
     read_context();
+    if (padlight_mode()) pad_lights();
     tilt();
     ot_audio_mix_frame();     /* the game's music next to a music app (ot_audio_mix.c) */
     if (d3d8_VideoFrameNow()) ot_touch_video_frame();

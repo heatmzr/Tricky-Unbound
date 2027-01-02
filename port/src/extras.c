@@ -7,7 +7,6 @@
  * with this project's additions a player may want to change while playing:
  *
  *     Controls guide   phone, tablet (Off, Once, Every start, Hints only), Quest (Off, On)
- *     Santa hats       In December, Always, Never
  *     Custom look      opens the list of looks (customlook.c), when there is one
  *     Tilt steering    phone, tablet: Off, On
  *     Sharper picture  phone, tablet: 100, 125 percent (RenderScale; 150 not until 125 is measured on a phone)
@@ -39,7 +38,6 @@
 #include "fe_list.h"
 #include "launcher.h"
 #include "settings.h"
-#include "xmashats.h"
 
 #if defined(__ANDROID__)
 const char *ot_android_base(void);
@@ -68,7 +66,7 @@ void sub_000BDDD0(void);            /* text block: box, thiscall (x, y, w, h), r
 void sub_000BE480(void);            /* text block: append UTF-16 text, thiscall (wstr), ret 4 */
 
 /* ── what can be changed ── */
-enum { X_GUIDE, X_HATS, X_LOOK, X_TILT, X_SHARP, X_MUSIC, X_FPS, X_PACKS,        /* the page */
+enum { X_GUIDE, X_LOOK, X_TILT, X_SHARP, X_MUSIC, X_FPS, X_PACKS,        /* the page */
        X_FAR, X_POOL, X_RACES, X_COUNT };                                       /* the second, "Mountain packs" */
 #define X_SECOND X_FAR
 
@@ -108,10 +106,6 @@ static const Extra k_extra[X_COUNT] = {
         { "Off", "off",  "0", "Shows what the controller buttons do." },
         { "On",  "once", "1", "Shows what the controller buttons do." } } },
 #endif
-    [X_HATS] = { "Santa hats", S_XMAS_HATS, "XBOX_XMAS_HATS", 0, 3, {
-        { "In December", "auto", "auto", "A Santa hat on every rider all December." },
-        { "Always",      "on",   "on",   "A Santa hat on every rider all year." },
-        { "Never",       "off",  "off",  "No Santa hats." } } },
     [X_LOOK] = { "Custom look", S_CUSTOM_LOOK, "XBOX_CUSTOM_LOOK", 0, 0, { { 0, 0, 0, 0 } } },
     [X_TILT] = { "Tilt steering", -1, "OT_TOUCH_TILT", 0, 2, {
         { "Off", "0", "0", TILT_HELP }, { "On", "1", "1", TILT_HELP } } },
@@ -153,8 +147,6 @@ static void values_read(void)
         const char *e = getenv(k_extra[i].env);
         for (k = 1; k < k_extra[i].n; k++) if (env_is(e, k_extra[i].v[k].env)) s_val[i] = k;
         /* the other spellings the code reads */
-        if (i == X_HATS && env_is(e, "1")) s_val[i] = 1;
-        if (i == X_HATS && env_is(e, "0")) s_val[i] = 2;
         if (i == X_SHARP && !s_val[i] && e && atoi(e) > 0 && atoi(e) != 100) {
             s_val[i] = -1;                              /* shown as it is until the player presses */
             s_sharp_other = atoi(e);
@@ -187,7 +179,6 @@ static int applies(int i)
 #if defined(__ANDROID__)
     case X_GUIDE: return !is_tv;
 #endif
-    case X_HATS:  return !is_tv;            /* not measured on a TV yet: the app keeps them off */
     case X_LOOK:  return customlook_count() > 0;
 #if defined(OT_PHONE)
     case X_TILT:
@@ -227,10 +218,6 @@ static void change(int i)
     if (i == X_MUSIC) ot_audio_mix_set_menus_play(s_val[i]);
     if (i == X_FPS) d3d8_SetShowFps(s_val[i]);
 #endif
-    if (i == X_HATS) {
-        _putenv_s(x->env, x->v[s_val[i]].env);
-        xmashats_reread();
-    }
     if (i == X_GUIDE) {
 #if defined(OT_PHONE)
         _putenv_s(x->env, x->v[s_val[i]].env);
@@ -424,8 +411,7 @@ static void hook_options_build(void)
     s_optitem = it;
     put_str(it + OPT_LABEL, "Extras", 32);
     put_colours(it + OPT_ONES, it + OPT_GOLD);
-    put_wstr(it + OPT_HELP, shown(X_GUIDE) ? "The controls guide and Santa hats are here." :
-                            shown(X_HATS) ? "Santa hats and other additions are here." : "Additions to the game are here.", 64);
+    put_wstr(it + OPT_HELP, shown(X_GUIDE) ? "The controls guide and more are here." : "Additions to the game are here.", 64);
     row_add(list, it, it + OPT_LABEL, it + OPT_ONES, it + OPT_GOLD, OPT_ID);
     {
         /* LayoutList moves the list by -0.5 x its size with MoveBy (vt+0x34 adds to +0x70), so a

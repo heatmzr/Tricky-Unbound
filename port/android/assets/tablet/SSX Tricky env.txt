@@ -80,8 +80,6 @@ OT_TOUCH_MENU_BUTTONS=auto
 #XBOX_HD_LOG=1
 
 # ── Extras: easier in the game, in Options, Extras. To set one here, remove its #; a line here wins ──
-# Santa hats on the riders: auto (in December), on or off.
-#XBOX_XMAS_HATS=auto
 # A short guide to the touch controls on Select Mode, and hints where the game gives none.
 #OT_TOUCH_GUIDE=1
 # Your own looks, in a "looks" folder beside this file: pick one in Options, Extras.

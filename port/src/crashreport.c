@@ -1236,6 +1236,9 @@ static void write_hang_report(unsigned stalled_s, uint32_t draws, unsigned video
     }
     tadd("The minidump has every thread's host stack: the game thread's tells where it is stuck.\n");
     write_common_files();
+    /* Once before the dump: a frozen thread can hold a lock that stops the dump for good, and the
+     * report was then left empty. */
+    write_file(s_dir, L"report.txt", s_text, strlen(s_text));
     if (!write_dump(L"hang.dmp", NULL, 0))
         tadd("\n(minidump not written: error %lu)\n", (unsigned long)GetLastError());
     write_file(s_dir, L"report.txt", s_text, strlen(s_text));

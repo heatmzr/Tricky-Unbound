@@ -18,6 +18,7 @@
 /* ============================================================
  * Pull in base QEMU type shims from NV2A extraction
  * ============================================================ */
+#include "../kernel/xbox_big_arena.h"  /* XBOX_RAM_MASK */
 #include "../nv2a/qemu_shim.h"
 
 #include <math.h>
@@ -98,15 +99,15 @@ extern uint8_t *g_apu_ram_ptr; /* Set at init to point at Xbox 64MB RAM */
 /* Little-endian physical memory reads */
 static inline uint32_t ldl_le_phys(void *as, hwaddr addr) {
     (void)as;
-    return *(uint32_t *)(g_apu_ram_ptr + (addr & 0x03FFFFFF));
+    return *(uint32_t *)(g_apu_ram_ptr + (addr & XBOX_RAM_MASK));
 }
 static inline uint16_t lduw_le_phys(void *as, hwaddr addr) {
     (void)as;
-    return *(uint16_t *)(g_apu_ram_ptr + (addr & 0x03FFFFFF));
+    return *(uint16_t *)(g_apu_ram_ptr + (addr & XBOX_RAM_MASK));
 }
 static inline uint8_t ldub_phys(void *as, hwaddr addr) {
     (void)as;
-    return *(uint8_t *)(g_apu_ram_ptr + (addr & 0x03FFFFFF));
+    return *(uint8_t *)(g_apu_ram_ptr + (addr & XBOX_RAM_MASK));
 }
 
 /* Every APU write into guest memory passes through here. A write that lands
@@ -121,18 +122,18 @@ void apu_phys_write_check(hwaddr addr, uint32_t val, int width);
 /* Little-endian physical memory writes */
 static inline void stl_le_phys(void *as, hwaddr addr, uint32_t val) {
     (void)as;
-    if ((addr & 0x03FFFFFF) < APU_IMAGE_END) apu_phys_write_check(addr, val, 4);
-    *(uint32_t *)(g_apu_ram_ptr + (addr & 0x03FFFFFF)) = val;
+    if ((addr & XBOX_RAM_MASK) < APU_IMAGE_END) apu_phys_write_check(addr, val, 4);
+    *(uint32_t *)(g_apu_ram_ptr + (addr & XBOX_RAM_MASK)) = val;
 }
 static inline void stw_le_phys(void *as, hwaddr addr, uint16_t val) {
     (void)as;
-    if ((addr & 0x03FFFFFF) < APU_IMAGE_END) apu_phys_write_check(addr, val, 2);
-    *(uint16_t *)(g_apu_ram_ptr + (addr & 0x03FFFFFF)) = val;
+    if ((addr & XBOX_RAM_MASK) < APU_IMAGE_END) apu_phys_write_check(addr, val, 2);
+    *(uint16_t *)(g_apu_ram_ptr + (addr & XBOX_RAM_MASK)) = val;
 }
 static inline void stb_phys(void *as, hwaddr addr, uint8_t val) {
     (void)as;
-    if ((addr & 0x03FFFFFF) < APU_IMAGE_END) apu_phys_write_check(addr, val, 1);
-    *(uint8_t *)(g_apu_ram_ptr + (addr & 0x03FFFFFF)) = val;
+    if ((addr & XBOX_RAM_MASK) < APU_IMAGE_END) apu_phys_write_check(addr, val, 1);
+    *(uint8_t *)(g_apu_ram_ptr + (addr & XBOX_RAM_MASK)) = val;
 }
 
 /* Stub address space - just passed to ldl_le_phys etc. (ignored) */

@@ -21,6 +21,7 @@
 #include "d3d8_post.h"
 #include "d3d8_gpuprof.h"
 #include "d3d8_softshadow.h"
+#include "d3d8_blacklog.h"          /* fork: XBOX_BLACK_LOG, diagnostic */
 #include "d3d8_veil.h"
 #include "d3d8_speedfx.h"
 #include "d3d8_lights.h"
@@ -534,6 +535,7 @@ static void post_at_frame_end(D3D8DeviceState *s, unsigned tag)
     if (g_gpuprof_on) gpuprof_begin(GP_POST_SPLIT);
     cur_resolve(s);
     ID3D11Texture2D_GetDesc(cur_tex(s), &td);
+    if (blacklog_on()) blacklog_take(s->d3d11_device, s->d3d11_context, 1, cur_tex(s), s_post_frame, 0);
     d3d8_post_split_call(1);
     d3d8_speedfx_set_depth(cur_depth_srv(s), cur_depth(s));    /* fork: speed effect */
     d3d8_speedfx_set_tag(tag);          /* the image's own camera, by its frame number */
@@ -1961,6 +1963,18 @@ static D3D8ShownOverlay s_shown_overlay;
 
 void d3d8_SetShownOverlay(D3D8ShownOverlay fn) { s_shown_overlay = fn; }
 
+/* Called at each present on the image about to be shown (NULL: nothing):
+ * returns 1 with another image in *out / *out_srv (a copy with something
+ * drawn over it), else 0. Only an optional module sets it (filmcap.c). */
+static int (*s_present_image_overlay)(ID3D11Texture2D *img, ID3D11Texture2D **out,
+                                      ID3D11ShaderResourceView **out_srv);
+
+void d3d8_SetPresentImageOverlay(int (*fn)(ID3D11Texture2D *img, ID3D11Texture2D **out,
+                                           ID3D11ShaderResourceView **out_srv))
+{
+    s_present_image_overlay = fn;
+}
+
 /* Closing the window ends the game at once: the title has no quit path of
  * its own (a console is switched off), and waiting on its threads is what
  * left the window unclosable -- WM_CLOSE used to set a flag nothing read. */
@@ -3075,6 +3089,7 @@ static HRESULT save_scene_png(D3D8DeviceState *s, ID3D11Texture2D *img, const WC
     BYTE *bgr = NULL;
     UINT stride, x, y;
     HRESULT hr;
+    BYTE any = 0, alpha = 0;            /* fork: XBOX_BLACK_LOG */
 
     if (!img) return E_FAIL;
     if (slut_on) dac_lut_copy(slut);
@@ -3098,6 +3113,8 @@ static HRESULT save_scene_png(D3D8DeviceState *s, ID3D11Texture2D *img, const WC
                 dst[x * 3 + 0] = src[x * 4 + 2];
                 dst[x * 3 + 1] = src[x * 4 + 1];
                 dst[x * 3 + 2] = src[x * 4 + 0];
+                any |= (BYTE)(src[x * 4 + 0] | src[x * 4 + 1] | src[x * 4 + 2]);
+                alpha |= src[x * 4 + 3];
                 if (slut_on) {                  /* the DAC palette */
                     dst[x * 3 + 0] = slut[dst[x * 3 + 0]][2];
                     dst[x * 3 + 1] = slut[dst[x * 3 + 1]][1];
@@ -3109,6 +3126,7 @@ static HRESULT save_scene_png(D3D8DeviceState *s, ID3D11Texture2D *img, const WC
     ID3D11DeviceContext_Unmap(s->d3d11_context, (ID3D11Resource *)stage, 0);
     ID3D11Texture2D_Release(stage);
     if (!bgr) return E_OUTOFMEMORY;
+    if (!any && blacklog_on()) blacklog_shot_black(s->d3d11_device, s->d3d11_context, img, s_post_frame, alpha);
     {   /* fork: the image as shown, in its frame (16:9 box or 4:3 video) */
         unsigned bx0, bw;
         unsigned char *rb;
@@ -3823,6 +3841,8 @@ IDirect3DTexture8 *d3d8_PrevFrameTexture(void)
  * later without waiting). The GPU time runs from the return of the previous
  * Present to the start of this one: it includes any gaps when the CPU does
  * not feed the GPU, so it is an upper bound of the frame's GPU work. */
+extern int pgraph_d3d11_presenting_early;    /* fork: nv2a_pgraph_d3d11.c, for the screenshot line */
+
 static HRESULT host_present_impl(void);
 static double s_perf_dxgi_ms;
 static HRESULT host_present(void)
@@ -3974,7 +3994,14 @@ static HRESULT host_present_impl(void)
         prev_frame_update(s);           /* before the post: the chrome reads the title's frame */
         if (g_gpuprof_on) gpuprof_end();
         present_source(&img, &img_srv); /* scene_tex, or the post chain's output */
+        if (s_present_image_overlay) {   /* fork: an optional overlay over the shown image (d3d8_SetPresentImageOverlay) */
+            ID3D11Texture2D *ov;
+            ID3D11ShaderResourceView *ov_srv;
+            if (s_present_image_overlay(img, &ov, &ov_srv)) { img = ov; img_srv = ov_srv; }
+        }
 
+        if (blacklog_on() && !s_video_frame)
+            blacklog_take(s->d3d11_device, ctx, 0, img, s_post_frame, pgraph_d3d11_presenting_early);
         shown_shots_begin();            /* F12 / Shift+F12 (before the internal one) */
         /* A screenshot, if one was asked for. */
         if (s_shot_lock_ready == 2) {
@@ -3992,7 +4019,8 @@ static HRESULT host_present_impl(void)
                     fprintf(stderr, "D3D8: screenshot %ls: 0x%08lX (veil %s)\n", path,
                             (unsigned long)sh, s_veil_last ? "on" : "off");
                 else
-                    fprintf(stderr, "D3D8: screenshot %ls: 0x%08lX\n", path, (unsigned long)sh);
+                    fprintf(stderr, "D3D8: screenshot %ls: 0x%08lX%s\n", path, (unsigned long)sh,
+                            pgraph_d3d11_presenting_early ? " (shown before its flip)" : "");
             }
         }
 

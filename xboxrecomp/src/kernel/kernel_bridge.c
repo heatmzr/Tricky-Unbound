@@ -4598,7 +4598,7 @@ static void kernel_thunk_dispatch(void)
      * frame), so this names the path within a frame of the damage. */
     {
         static LONG reported = 0;
-        if ((g_esp >= 0x08000000u || g_esp < 0x00010000u) &&
+        if ((g_esp >= XBOX_PTR_LIMIT || g_esp < 0x00010000u) &&
             InterlockedExchange(&reported, 1) == 0) {
             extern volatile unsigned g_last_loc;
             void *fr[40];

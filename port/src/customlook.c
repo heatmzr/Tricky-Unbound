@@ -7,15 +7,14 @@
  * <game folder>/looks, or in XBOX_CUSTOM_LOOK=<folder>:
  *
  *     <looks>/<Name>/data/char/...     rider files (riderfiles.c), e.g. mdlxbx.big
- *     <looks>/<Name>/designs/<key>_<w>x<h>.png  textures by key (nv2a_designs.c)
+ *     <looks>/<Name>/designs/*.png     textures by key (nv2a_designs.c)
  *
  * With at least one there, Options > Extras (extras.c) has a "Custom look" row,
  * which opens a native list: "Original" and one row per folder. Picking a row
  * makes that look the active one (rider files and pictures), remembered in
- * <looks>/active.txt, and goes back to Extras. Its pictures show from the next
- * time the game loads the rider (the race). Its models need a restart: the
- * game opens mdlxbx.big once, at start. One look at a time, for every rider
- * whose files or pictures it holds.
+ * <looks>/active.txt, and goes back to Extras. It shows from the next time the
+ * game loads the rider (the race). One look at a time, for every rider whose
+ * files or pictures it holds.
  * XBOX_CUSTOM_LOOK unset (the default): the remembered look is not put on at
  * start; the first look picked switches that on (CustomLook in settings.ini).
  * =0: no looks at all. With no look folder no hook is handed out.
@@ -50,6 +49,7 @@ void sub_00098120(void);            /* cFEState_OnItemSelected(item), thiscall, 
 #define CL_ONES   (CL_TITLE + 32u)  /* vec4 {1,1,1,1} */
 #define CL_GOLD   (CL_ONES + 16u)   /* vec4, the highlight colour the game's lists use */
 #define CL_SIZE   (CL_GOLD + 16u)
+
 
 static int  s_state = -1;           /* -1 not read, 0 off, 1 on */
 static char s_dir[1024];            /* the looks folder */

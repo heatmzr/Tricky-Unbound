@@ -121,6 +121,16 @@ endif()
 # ── xboxrecomp runtime (vendored at the repository root) ───────────────────
 set(XBOXRECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../xboxrecomp" CACHE PATH
     "Path to the xboxrecomp toolkit root directory")
+# A 128 MB GPU-visible guest window and a bigger game arena (see
+# xboxrecomp/src/kernel/xbox_big_arena.h). Windows test builds only; off: the
+# game as always. Set before the runtime so both see the same layout.
+option(OT_BIG_ARENA "128 MB GPU window, arena of XBOX_ARENA_MB (default 100)" OFF)
+if(OT_BIG_ARENA)
+    if(NOT WIN32)
+        message(FATAL_ERROR "OT_BIG_ARENA is Windows-only for now")
+    endif()
+    add_compile_definitions(XBOX_BIG_ARENA=1)
+endif()
 add_subdirectory(${XBOXRECOMP_DIR} ${CMAKE_BINARY_DIR}/xboxrecomp)
 
 # ── Translated game code ───────────────────────────────────────────────────
@@ -196,7 +206,6 @@ set(GAME_SOURCES
     src/crashreport.c
     "${CMAKE_CURRENT_BINARY_DIR}/ssx_recomp.rc"
     src/recomp_manual.c
-    src/xmashats.c
     src/pass_tags.c
     src/fps_cap.c
     src/frame_clock.c
@@ -213,21 +222,40 @@ set(GAME_SOURCES
     src/riderlod.c
     src/riderarena.c
     src/tvthin.c       # TV-only race-tick savings, off unless OT_TV_CRT / OT_TV_THIN
+    src/padlight.c     # the pad lights follow the rider, off unless OT_PAD_LIGHTS
+    src/sticklights.c  # a handheld's stick lights, off unless OT_PAD_LIGHTS
+    src/tapwin.c       # the menus by touch on Windows, off unless OT_TAPMENU
+    src/android/ot_tapmenu.c
     src/shadowvb.c
+    src/partloop.c
+    src/texfree.c
+    src/texforget.c
+    src/riderparts.c
     src/rider_solid.c
     src/weather.c
+    src/courselight.c
+    src/s3link.c
+    src/s3fill.c
+    src/autopilot.c
+    src/s3tex.c
+    src/packgate.c
     src/ctlscheme.c
     src/ps2legend.c
     src/alttracks.c
     src/riderfiles.c
     src/customlook.c
     src/extras.c
+    src/guestrider.c
+    src/casts.c
+    src/castvoice.c
+    src/filmcap.c
     src/extras_off.c
     src/fullfade.c
     src/drawpool.c
     src/knockdown.c
     src/hud_anchor.c
     src/perf_hooks.c
+    src/ot_racelog.c
     src/netplay/np_net.c   # in-room multiplayer, off unless XBOX_NET (docs/netplay/PLAN.md)
     src/netplay/np_menu.c  # the title's MULTIPLAYER item, off unless XBOX_NET_MENU
     src/xapi_input_hle.c
@@ -322,6 +350,11 @@ if(OT_RELEASE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE OT_RELEASE=1)
 endif()
 
+option(OT_RACELOG_TOOL "Developer tool: race log and repeatable races" OFF)
+if(OT_RACELOG_TOOL)
+    set_source_files_properties(src/ot_racelog.c PROPERTIES COMPILE_DEFINITIONS OT_RACELOG_TOOL=1)
+endif()
+
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/recomp
@@ -381,13 +414,21 @@ if(SSX_BUILD_TESTS)
     endif()
 endif()
 
+# The pad lights' colours (src/padlight.c) without a pad or the game:
+#   padlight_test
+if(SSX_BUILD_TESTS)
+    add_executable(padlight_test tests/padlight_test.c src/padlight.c)
+    target_include_directories(padlight_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(padlight_test PRIVATE PADLIGHT_NO_GAME)
+endif()
+
 # Host test of the controllers read through SDL and of how controls.c reads
 # them, with SDL's virtual pads and a stand-in XInput (no controller needed):
 #   pad_sdl_test on, pad_sdl_test off (XBOX_SDL_PADS=0)
 if(SSX_BUILD_TESTS AND SSX_PS_PADS)
-    add_executable(pad_sdl_test tests/pad_sdl_test.c src/pad_sdl.c src/pad_route.c src/controls.c src/settings.c)
+    add_executable(pad_sdl_test tests/pad_sdl_test.c src/pad_sdl.c src/pad_route.c src/controls.c src/settings.c src/padlight.c)
     target_include_directories(pad_sdl_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_compile_definitions(pad_sdl_test PRIVATE SSX_HAVE_SDL3 XInputGetState=pad_test_XInputGetState
+    target_compile_definitions(pad_sdl_test PRIVATE SSX_HAVE_SDL3 PADLIGHT_NO_GAME XInputGetState=pad_test_XInputGetState
                                XInputSetState=pad_test_XInputSetState pad_route_tool=pad_test_route_tool)
     # the real pad_route_tool stays beside the test's stand-in
     set_source_files_properties(src/pad_route.c PROPERTIES COMPILE_OPTIONS "-Upad_route_tool")

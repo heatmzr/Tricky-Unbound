@@ -185,7 +185,7 @@ static __thread uint32_t t_prev_label = 0;
 static void esp_guard_check(uint32_t addr)
 {
     static volatile LONG reported = 0;
-    if ((g_esp >= 0x08000000u || g_esp < 0x00010000u) &&
+    if ((g_esp >= XBOX_PTR_LIMIT || g_esp < 0x00010000u) &&
         InterlockedExchange(&reported, 1) == 0) {
         fprintf(stderr, "[ESPGUARD] guest esp=0x%08X at loc_%08X (host tid %lu); "
                 "previous label on this thread loc_%08X, ebp-bridge g_seh_ebp=0x%08X\n",

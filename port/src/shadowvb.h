@@ -37,8 +37,16 @@
  * callers use it), and the per-frame writer is skipped for that part, so
  * that part of the rider is not drawn for the rest of the race (an
  * invisible arm, torso, head or board instead of a freeze). The writer's
- * loop is a do-while: it is skipped, never run with 0 edges. One "[MEM]"
- * line is logged the first time. As long as every allocation succeeds,
+ * loop is a do-while: it is skipped, never run with 0 edges. Refused parts
+ * are remembered by their record (part + 0x64), one per living part, not by
+ * their slot: when the arena refuses even an empty buffer, the slot still
+ * looks free and many parts get the same one. Such a slot is given back at
+ * once and the record keeps none, so that a refused part never releases the
+ * buffers of the part that has the slot by then. A part whose triangle list
+ * (record + 0x18, 16 bytes an entry, allocated by 0x103900 as well) is
+ * refused is not drawn either: the list would be written at address 0. One
+ * "[MEM]" line is logged the first time, and one with the number of refused
+ * parts at 8, 16, 32 and so on. As long as every allocation succeeds,
  * nothing differs from the original.
  * XBOX_FIX_SHADOWVB=0: the original code.
  *

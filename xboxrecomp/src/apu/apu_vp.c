@@ -19,6 +19,7 @@
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "../kernel/xbox_big_arena.h"  /* XBOX_RAM_MASK */
 #include "apu_state.h"
 #include "fpconv.h"
 
@@ -944,7 +945,7 @@ static int voice_get_samples(MCPXAPUState *d, uint32_t v, float samples[][2],
                 uint32_t linear_addr = block_index * (uint32_t)block_size;
                 if (stream) {
                     hwaddr addr = segment_offset + linear_addr;
-                    memcpy(adpcm_block, &d->ram_ptr[addr & 0x03FFFFFF],
+                    memcpy(adpcm_block, &d->ram_ptr[addr & XBOX_RAM_MASK],
                            block_size);
                 } else {
                     linear_addr += ba;

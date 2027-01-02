@@ -14,6 +14,7 @@
 
 #include "pad_route.h"
 #include "pad_sdl.h"
+#include "padlight.h"     /* the lights follow the rider (OT_PAD_LIGHTS): no SDL, no game headers */
 
 int padsdl_on(void)
 {
@@ -52,6 +53,7 @@ static int s_req_new[PADSDL_SLOTS];
 static int s_player[PADSDL_SLOTS];              /* player lights asked by the game */
 static int s_player_new[PADSDL_SLOTS];
 static int s_tool;                              /* a tool shows them as Xbox ones: none is read here */
+static unsigned s_light[PADSDL_SLOTS];          /* what its lights can do (padsdl_light_caps) */
 static volatile LONG s_started = 0;
 static volatile LONG s_quit = 0, s_quit_done = 0;
 static volatile DWORD s_thread_id;
@@ -63,6 +65,9 @@ static DWORD s_pad_id[PADSDL_SLOTS];
 static WORD s_rumble[PADSDL_SLOTS][2];
 static DWORD s_rumble_at[PADSDL_SLOTS];
 static int s_left;                              /* the last scan left the pads to a tool */
+static unsigned s_pad_light[PADSDL_SLOTS];      /* what its lights can do (PADLIGHT_CAP_*) */
+static int s_lit_player[PADSDL_SLOTS];          /* the player its light was for, -1 none (padlight.c) */
+static int s_lit_index[PADSDL_SLOTS] = { -100, -100, -100, -100 };         /* the player lights last set for it, -100 not yet */
 
 /* Is this controller, one SDL sees, for the game to read here (pad_route.h)?
  * Every one the launcher can be driven with is, but those XInput gives. */
@@ -159,6 +164,8 @@ static void close_pad(int i)
     SDL_CloseGamepad(s_pad[i]);
     s_pad[i] = NULL;
     s_pad_id[i] = 0;
+    s_lit_player[i] = -1;                       /* the next pad here gets its light at once */
+    s_lit_index[i] = -100;
 }
 
 /* A tool that plugs in a virtual Xbox controller (pad_route.h): looked for
@@ -208,8 +215,12 @@ static void scan(void)
         if (open || slot < 0) continue;
         s_pad[slot] = SDL_OpenGamepad(ids[j]);
         if (s_pad[slot]) {
+            SDL_PropertiesID pr = SDL_GetGamepadProperties(s_pad[slot]);
             fprintf(stderr, "[PAD] %s connected (slot %d)\n", or_unknown(SDL_GetGamepadName(s_pad[slot])), slot);
             s_pad_id[slot] = (DWORD)ids[j];
+            s_pad_light[slot] = 0;               /* what its lights can do, as SDL says */
+            if (pr && SDL_GetBooleanProperty(pr, SDL_PROP_GAMEPAD_CAP_RGB_LED_BOOLEAN, false)) s_pad_light[slot] |= PADLIGHT_CAP_COLOUR;
+            if (pr && SDL_GetBooleanProperty(pr, SDL_PROP_GAMEPAD_CAP_PLAYER_LED_BOOLEAN, false)) s_pad_light[slot] |= PADLIGHT_CAP_ROW;
             s_rumble[slot][0] = s_rumble[slot][1] = 0;
             s_rumble_at[slot] = 0;
         }
@@ -308,6 +319,7 @@ static DWORD WINAPI pad_thread(LPVOID arg)
         DWORD id[PADSDL_SLOTS];
         XINPUT_GAMEPAD snap[PADSDL_SLOTS];
         char name[PADSDL_SLOTS][NAME_LEN];
+        unsigned light[PADSDL_SLOTS];
         WORD req[PADSDL_SLOTS][2];
         int req_new[PADSDL_SLOTS], player[PADSDL_SLOTS], player_new[PADSDL_SLOTS], i, n = 0;
 
@@ -336,12 +348,14 @@ static DWORD WINAPI pad_thread(LPVOID arg)
         }
         memset(snap, 0, sizeof snap);
         memset(name, 0, sizeof name);
+        memset(light, 0, sizeof light);
         for (i = 0; i < PADSDL_SLOTS; i++) {
             id[i] = s_pad[i] ? s_pad_id[i] : 0;
             if (!s_pad[i]) continue;
             n++;
             read_pad(s_pad[i], &snap[i]);
             snprintf(name[i], NAME_LEN, "%s", or_unknown(SDL_GetGamepadName(s_pad[i])));
+            light[i] = s_pad_light[i];
         }
 
         AcquireSRWLockExclusive(&s_lock);
@@ -354,6 +368,7 @@ static DWORD WINAPI pad_thread(LPVOID arg)
             }
             s_id[i] = id[i];
             memcpy(s_name[i], name[i], NAME_LEN);
+            s_light[i] = light[i];
         }
         s_tool = s_left;
         memcpy(s_snap, snap, sizeof snap);
@@ -379,7 +394,26 @@ static DWORD WINAPI pad_thread(LPVOID arg)
                 s_rumble_at[i] = now;
             }
             /* the player's number on the pad (DualSense lights, DualShock 4 light bar colour) */
-            if (player_new[i]) SDL_SetGamepadPlayerIndex(s_pad[i], player[i]);
+            if (player_new[i]) { SDL_SetGamepadPlayerIndex(s_pad[i], player[i]); s_lit_index[i] = player[i]; }
+            /* OT_PAD_LIGHTS: the light bar (and the meter on the player
+             * lights) follow this player's rider; padlight.c says when */
+            if (padlight_mode()) {
+                PadLightOut o;
+                int k, players = 0;
+                for (k = 0; k < PADSDL_SLOTS; k++) if (s_pad[k] && player[k] >= 0) players++;
+                if (player[i] != s_lit_player[i] || player_new[i]) {
+                    s_lit_player[i] = player[i];
+                    padlight_reset(player[i]);
+                }
+                if (player[i] >= 0 && padlight_for_player(player[i], players, now, &o)) {
+                    int idx = o.lights == PADLIGHT_NUMBER ? player[i] : o.lights;
+                    if (idx != s_lit_index[i]) {    /* SDL sends -1 every time: only on a change */
+                        SDL_SetGamepadPlayerIndex(s_pad[i], idx);
+                        s_lit_index[i] = idx;
+                    }
+                    SDL_SetGamepadLED(s_pad[i], o.r, o.g, o.b);
+                }
+            }
         }
         Sleep(n ? POLL_MS : IDLE_MS);
     }
@@ -408,6 +442,18 @@ int padsdl_count(void)
     start();
     AcquireSRWLockShared(&s_lock);
     for (i = 0; i < PADSDL_SLOTS; i++) if (s_id[i]) n++;
+    ReleaseSRWLockShared(&s_lock);
+    return n;
+}
+
+int padsdl_light_caps(unsigned caps[PADSDL_SLOTS])
+{
+    int i, n = 0;
+    memset(caps, 0, sizeof(unsigned) * PADSDL_SLOTS);
+    if (!padsdl_on()) return 0;
+    start();
+    AcquireSRWLockShared(&s_lock);
+    for (i = 0; i < PADSDL_SLOTS; i++) if (s_id[i] && (caps[i] = s_light[i]) != 0) n++;
     ReleaseSRWLockShared(&s_lock);
     return n;
 }
@@ -490,6 +536,7 @@ void padsdl_quit(DWORD wait_ms)
 
 int  padsdl_count(void) { return 0; }
 int  padsdl_list(DWORD id[PADSDL_SLOTS]) { memset(id, 0, sizeof(DWORD) * PADSDL_SLOTS); return 0; }
+int  padsdl_light_caps(unsigned caps[PADSDL_SLOTS]) { memset(caps, 0, sizeof(unsigned) * PADSDL_SLOTS); return 0; }
 BOOL padsdl_state(int slot, DWORD id, XINPUT_GAMEPAD *out) { (void)slot; (void)id; memset(out, 0, sizeof *out); return FALSE; }
 void padsdl_rumble(int slot, DWORD id, WORD left, WORD right) { (void)slot; (void)id; (void)left; (void)right; }
 void padsdl_set_player(int slot, DWORD id, int player) { (void)slot; (void)id; (void)player; }

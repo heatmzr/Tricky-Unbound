@@ -868,7 +868,9 @@ void nv2a_live_pb_tick(uint8_t *mem_base)
                     pgraph_d3d11_present_guest_fb(fb_va, 0xA00, 640, 480);
             }
 
+            pgraph_d3d11_presenting_early = !video && pgraph_d3d11_early_present(2, pgraph_d3d11_draws_pending());
             d3d8_PresentFrame();
+            pgraph_d3d11_presenting_early = 0;
 
             }
         }

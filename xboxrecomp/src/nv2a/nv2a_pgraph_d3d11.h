@@ -139,6 +139,9 @@ void pgraph_d3d11_present(uint32_t crtc_start);
  * built is complete and should be presented. Cleared by the caller. */
 int  pgraph_d3d11_take_frame_complete(void);
 int  pgraph_d3d11_flipping(void);
+int  pgraph_d3d11_early_present(int by, unsigned draws);     /* fork: diagnostic */
+unsigned pgraph_d3d11_draws_pending(void);
+extern int pgraph_d3d11_presenting_early;
 
 /* XBOX_TEST_QUAD diagnostic: draw a known-good quad through this device. */
 void pgraph_d3d11_test_quad(void);

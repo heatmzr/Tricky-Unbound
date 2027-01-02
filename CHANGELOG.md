@@ -6,6 +6,34 @@
   play differently: 0.1.13's public changes are in the Windows launcher, and nothing here switches the new graphics code on.
 - What is new in OpenTricky 0.2.0, such as the first *SSX*, is not in its public source, so it is not here.
 
+Everything we had built separately is now in one code base. The Windows build was played on one laptop: the rider select,
+one custom course and full races on two mountains. Phone, tablet, Quest and TV builds of this code are not tested yet.
+
+### New
+
+- **Load your own characters:** a folder of your own with several pages of riders in the rider select, each with outfits,
+  boards, size, voice lines and posters. Off unless you set `XBOX_GUEST_RIDER`. Windows only so far. No characters are
+  included ([custom riders](docs/custom-riders.md#characters-of-your-own)).
+- **Menu touch on Windows** (`OT_TAPMENU=1`), for touch screens. Not yet tried on a device.
+- **Controller and stick lights** (`OT_PAD_LIGHTS`, `OT_STICK_LIGHTS`, off by default). Not yet tried on a device.
+- **Course packs:** a pack can carry its own light, start gate behaviour and moving parts. Stretches of a course can be
+  linked while racing (`XBOX_S3LINK`, an experiment, off by default).
+- **More memory for large courses** on Windows, chosen when building (`-DOT_BIG_ARENA=ON`).
+- **Two patches for when the game's memory fills up.** With both patches, no freeze in 12 starts and 3 full races with the fault, on one laptop
+  and one course.
+- **For developers, off by default:** a race log that can repeat a race (chosen when building), an autopilot for test
+  rides, and film capture.
+
+### Fixed
+
+- Slow PCs: pictures that were not finished yet could be shown. The game now waits up to a second for them.
+- Crash and freeze reports point to this fork's issues page, and a freeze report is no longer left empty.
+- After a course with a light of its own, the menus have the game's own colours again.
+
+### Gone
+
+- Santa hats. An old `SantaHats` line in `settings.ini` does nothing.
+
 ## Alpha 2 (android-alpha.2)
 
 A test build of the phone app ran a full race, the menus and the pause menu on a real phone, driven by scripted

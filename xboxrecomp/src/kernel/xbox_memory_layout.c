@@ -847,8 +847,8 @@ static unsigned long long g_occl_paired, g_occl_unpaired[4], g_occl_bignum, g_oc
 /* The host address of an Xbox VA (XBOX_PTR's rule, port/src/recomp/recomp_types.h). */
 static uint8_t *occl_host(uint32_t va)
 {
-    if ((va & 0xFC000000u) == 0x80000000u && (va & 0xFFFFF000u) != 0x80010000u) va &= 0x7FFFFFFFu;
-    else if ((va & 0xFC000000u) == 0xF0000000u) va &= 0x03FFFFFFu;
+    if ((va & XBOX_RAM_ALIAS_HI) == 0x80000000u && (va & 0xFFFFF000u) != 0x80010000u) va &= 0x7FFFFFFFu;
+    else if ((va & XBOX_RAM_ALIAS_HI) == 0xF0000000u) va &= XBOX_RAM_MASK;
     return (uint8_t *)((uintptr_t)va + g_xbox_mem_offset);
 }
 
@@ -3172,6 +3172,16 @@ uint32_t xbox_HeapAllocRange(uint32_t size, uint32_t alignment,
 {
     uint32_t ceiling, result;
 
+#if XBOX_BIG_ARENA
+    /* The title asks for its GPU surfaces with a ceiling just under 64 MB
+     * (0x03FFAFFF / 0x03FFB000: the top of console RAM less a small reserve).
+     * With the GPU window widened to 128 MB, move any ceiling in the top
+     * megabyte under 64 MB up by the same 64 MB, keeping the title's reserve:
+     * left under 64 MB these buffers cut the low region in two and the big
+     * arena request finds no room. Lower ceilings stay. */
+    if (high >= 0x03F00000u && high <= 0x03FFFFFFu)
+        high += XBOX_GPU_VISIBLE_END - 0x04000000u;
+#endif
     if (high == 0 || high >= XBOX_GPU_VISIBLE_END - 1)
         return xbox_HeapAlloc(size, alignment);
 
@@ -3397,10 +3407,10 @@ void xbox_HeapFree(uint32_t xbox_va)
     {
         static int fold = -1;
         if (fold < 0) { const char *e = getenv("XBOX_HEAPFREE_FOLD"); fold = !(e && e[0] == '0'); }
-        if (fold && xbox_va >= 0x80000000u && xbox_va < 0x84000000u)
+        if (fold && xbox_va >= 0x80000000u && xbox_va < 0x80000000u + XBOX_RAM_SPAN)
             xbox_va &= 0x7FFFFFFFu;
-        else if (fold && xbox_va >= 0xF0000000u && xbox_va < 0xF4000000u)
-            xbox_va &= 0x03FFFFFFu;
+        else if (fold && xbox_va >= 0xF0000000u && xbox_va < 0xF0000000u + XBOX_RAM_SPAN)
+            xbox_va &= XBOX_RAM_MASK;
     }
     if (!xbox_heap_owner_of(xbox_va, &base, &size, NULL, NULL, 0, NULL) || !size)
         return;
@@ -3560,3 +3570,58 @@ int xbox_heap_owner_of(uint32_t va, uint32_t *out_base, uint32_t *out_size,
     }
     return 0;
 }
+
+#if XBOX_BIG_ARENA
+/* XBOX_BIG_ARENA: see xbox_big_arena.h. */
+
+/* Every title mask that a 64 MB mask would have changed: the address then
+ * lies above 64 MB, where the console's mask would have folded it onto
+ * other memory. Logged per site (first 8 values each), then counted;
+ * the totals are printed every 4096th hit and at exit. */
+#define GPU_MASK_SITES 16
+static struct { int site; unsigned long long n; } g_gm[GPU_MASK_SITES];
+static void gpu_mask_report(void)
+{
+    int i;
+    for (i = 0; i < GPU_MASK_SITES && g_gm[i].site; i++)
+        fprintf(stderr, "[BIGARENA] mask site 0x%06X: %llu addresses above 64 MB\n",
+                (unsigned)g_gm[i].site, g_gm[i].n);
+}
+void xbox_gpu_mask_note(uint32_t v, int site)
+{
+    static int registered;
+    int i;
+    for (i = 0; i < GPU_MASK_SITES; i++)
+        if (g_gm[i].site == site || !g_gm[i].site) break;
+    if (i == GPU_MASK_SITES) i = GPU_MASK_SITES - 1;
+    g_gm[i].site = site;
+    g_gm[i].n++;
+    if (!registered) { registered = 1; atexit(gpu_mask_report); }
+    if (g_gm[i].n <= 8)
+        fprintf(stderr, "[BIGARENA] mask site 0x%06X: 0x%08X -> 0x%08X (64 MB mask: 0x%08X)\n",
+                (unsigned)site, v, v & XBOX_RAM_MASK, v & 0x03FFFFFFu);
+    else if ((g_gm[i].n & 4095u) == 0)
+        gpu_mask_report();
+}
+
+/* The title's arena request (bxInit 0x0B298C asks MEM_init for 0x3519998).
+ * XBOX_ARENA_MB picks the size; default 100 MB. Below the retail size the
+ * retail size is kept. The low region runs from XBOX_HEAP_BASE to the GPU
+ * line, less ~7 MB of surfaces taken from the top, so 116 MB is the most
+ * that can fit. */
+uint32_t xbox_big_arena_request(uint32_t retail_size)
+{
+    uint32_t mb = 100, bytes;
+    const char *e = getenv("XBOX_ARENA_MB");
+    if (e && *e) mb = (uint32_t)strtoul(e, NULL, 10);
+    if (mb > 116) mb = 116;
+    bytes = mb * 1024u * 1024u;
+    if (bytes < retail_size) bytes = retail_size;
+    fprintf(stderr, "[BIGARENA] arena request %u bytes (%.1f MB; retail %u), GPU line 0x%08X,"
+                    " guest RAM %u MB, kernel block at 0x%08X\n",
+            bytes, bytes / 1048576.0, retail_size, (unsigned)XBOX_GPU_VISIBLE_END,
+            (unsigned)(XBOX_TOTAL_RAM / (1024 * 1024)), (unsigned)XBOX_KERNEL_DATA_BASE);
+    fflush(stderr);
+    return bytes;
+}
+#endif

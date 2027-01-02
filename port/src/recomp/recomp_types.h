@@ -41,6 +41,7 @@
 #define RECOMP_TYPES_H
 
 #include <stdint.h>
+#include "../../../xboxrecomp/src/kernel/xbox_big_arena.h"  /* XBOX_BIG_ARENA */
 #if defined(XBOX_GUEST_REGS_IN_CPU) && defined(RECOMP_GENERATED_CODE)
 /* The translated code runs only on threads started through
  * xbox_guest_regs_call(), where x26 holds this thread's xbox_gtls. */
@@ -649,10 +650,10 @@ static inline __attribute__((always_inline)) uint32_t xbox_resolve_uncached_alia
 #endif
     /* The D3D runtime writes the push buffer through the uncached and
      * write-combined aliases: as hot as ordinary addresses in a race. */
-    if ((va & 0xFC000000u) == 0x80000000u && (va & 0xFFFFF000u) != 0x80010000u)
+    if ((va & XBOX_RAM_ALIAS_HI) == 0x80000000u && (va & 0xFFFFF000u) != 0x80010000u)
         return va & 0x7FFFFFFFu;
-    if ((va & 0xFC000000u) == 0xF0000000u)
-        return va & 0x03FFFFFFu;
+    if ((va & XBOX_RAM_ALIAS_HI) == 0xF0000000u)
+        return va & XBOX_RAM_MASK;
     return xbox_resolve_uncached_alias_slow(va);
 }
 static __attribute__((noinline, unused)) uint32_t xbox_resolve_uncached_alias_slow(uint32_t va) {
@@ -696,7 +697,7 @@ static inline uint32_t xbox_resolve_uncached_alias(uint32_t va) {
      * that they can no longer corrupt per-thread state.
      */
     if (va < 0x100u) {
-        return 0x04102000u /* XBOX_NULL_PAGE_VA */ + va;
+        return (0x04102000u + XBOX_HIGH_BLOCK_UP) /* XBOX_NULL_PAGE_VA */ + va;
     }
     /* Synthetic Xbox-kernel PE header page (xbox_memory_layout.h's
      * XBOX_FAKE_KERNEL_HEADER_VA / xbox_MemoryLayoutInit) -- redirected
@@ -710,7 +711,7 @@ static inline uint32_t xbox_resolve_uncached_alias(uint32_t va) {
     if (va >= 0x80010000u && va < 0x80011000u) {
         return g_xbox_fake_hdr_va + (va - 0x80010000u);
     }
-    if (va >= 0x80000000u && va < 0x84000000u) {
+    if (va >= 0x80000000u && va < 0x80000000u + XBOX_RAM_SPAN) {
         return va & 0x7FFFFFFFu;
     }
     /*
@@ -729,8 +730,8 @@ static inline uint32_t xbox_resolve_uncached_alias(uint32_t va) {
      * own buffers -- which is what made it abort with "Invalid motion_vector
      * code" and bugcheck.
      */
-    if (va >= 0xF0000000u && va < 0xF4000000u) {
-        return va & 0x03FFFFFFu;
+    if (va >= 0xF0000000u && va < 0xF0000000u + XBOX_RAM_SPAN) {
+        return va & XBOX_RAM_MASK;
     }
     return xbox_recomp_fold(va);
 }

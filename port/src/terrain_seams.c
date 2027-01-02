@@ -46,7 +46,11 @@ static double s_width;                   /* XBOX_TERRAIN_BLEND_WIDTH: band in me
 static int s_blend_tangent = 1;          /* XBOX_TERRAIN_BLEND_TANGENT=0: the copies keep the patch's tangents */
 
 /* a heap address, cached or through the uncached alias (0x80000000 | a); the title heap ends at 0x08C00000 */
+#if XBOX_BIG_ARENA
+static int valid_va(uint32_t a) { a &= 0x7FFFFFFFu; return a >= 0x1000u && a < XBOX_PTR_LIMIT; }
+#else
 static int valid_va(uint32_t a) { a &= 0x7FFFFFFFu; return a >= 0x1000u && a < 0x08C00000u; }
+#endif
 
 /* ---- patch geometry and texture placement (double) ---- */
 
@@ -610,7 +614,7 @@ void terrain_seams_note(uint32_t obj, uint32_t vb, uint32_t pidx)
         ULONGLONG t = GetTickCount64();
         if (t - t_rider >= 250) { t_rider = t; rider_lookup(L); }
     }
-    addr = vb & 0x03FFFFFFu;
+    addr = vb & XBOX_RAM_MASK;
     sl = &s_slot[(addr / SLOT_BYTES) & (NKEY - 1u)];
     s = sl->seq;
     __atomic_store_n(&sl->seq, s | 1u, __ATOMIC_RELAXED);
@@ -658,7 +662,7 @@ static double s_strict_mean = 40.0, s_strict_hist = 0.70, s_strict_sd = 15.0;   
 static int tex_mean(uint32_t off, uint32_t fmt, float out[3], float hist[64], float *sd)
 {
     uint32_t color = (fmt >> 8) & 0xFFu, w = 1u << ((fmt >> 20) & 0xFu), h = 1u << ((fmt >> 24) & 0xFu), n, k, step, bs;
-    const uint8_t *b = (const uint8_t *)XBOX_PTR(off & 0x03FFFFFFu);
+    const uint8_t *b = (const uint8_t *)XBOX_PTR(off & XBOX_RAM_MASK);
     double s[3] = { 0, 0, 0 }, l1 = 0.0, l2 = 0.0;
     memset(hist, 0, 64 * sizeof(float));
     if (w > 4096u || h > 4096u) return 0;
@@ -879,7 +883,7 @@ static int lm_texel(const uint8_t *rec, int i, int j, int rgb[3])
     y = (int)lrint(rdf(rec + 0x04) * 128.0) + j;
     if (x < 0 || x > 127 || y < 0 || y > 127) return -1;
     k = swz ? swz128(x, y) : (uint32_t)(y * 128 + x);
-    t = (const uint8_t *)XBOX_PTR((off & 0x03FFFFFFu) + 4u * k);
+    t = (const uint8_t *)XBOX_PTR((off & XBOX_RAM_MASK) + 4u * k);
     rgb[0] = t[2]; rgb[1] = t[1]; rgb[2] = t[0];
     return 0;
 }
@@ -1119,7 +1123,7 @@ static int subst(uint32_t mode, const uint32_t *idx, uint32_t count,
     if (s_log) { ps.draws++; pump_report(); }
     if (mode != 6) return 0;
     if (count != 112 || ((format[0] >> 8) & 0xFFFFFFu) != VSZ || (format[0] & 0xFFu) != 0x32u) return 0;
-    addr = offset[0] & 0x03FFFFFFu;
+    addr = offset[0] & XBOX_RAM_MASK;
     key = (addr / SLOT_BYTES) & (NKEY - 1u);
     {
         slot_t *sl = &s_slot[key];

@@ -1357,16 +1357,16 @@ static void test_save_line(const char *root)
     mk(root);
     path(p, root, "line.ini");
     rm(p);
-    CHECK(!settings_save_line(p, S_XMAS_HATS, "on"));       /* no file: nothing made */
+    CHECK(!settings_save_line(p, S_CONTROLS_GUIDE, "once"));       /* no file: nothing made */
     CHECK(!exists(p));
-    line_case(p, "; mine\n[Meta]\nVersion=1\n[Game]\nSantaHats=auto ; no\nPauseInBackground=1\n[Advanced]\nX=1\n", S_XMAS_HATS, "ON",
-                 "; mine\n[Meta]\nVersion=1\n[Game]\nSantaHats=on\nPauseInBackground=1\n[Advanced]\nX=1\n");
+    line_case(p, "; mine\n[Meta]\nVersion=1\n[Game]\nControlsGuide=off ; no\nPauseInBackground=1\n[Advanced]\nX=1\n", S_CONTROLS_GUIDE, "ONCE",
+                 "; mine\n[Meta]\nVersion=1\n[Game]\nControlsGuide=once\nPauseInBackground=1\n[Advanced]\nX=1\n");
     line_case(p, "[Meta]\r\nVersion=1\r\n\r\n[Game]\r\n; a note\r\nCustomLook=1\r\n\r\n[Display]\r\nMenus=Wide\r\n", S_FAR_LAND, "1",
                  "[Meta]\r\nVersion=1\r\n\r\n[Game]\r\n; a note\r\nCustomLook=1\r\nFarMountains=1\r\n\r\n[Display]\r\nMenus=Wide\r\n");
     line_case(p, "[Meta]\nVersion=1\n[Display]\nMenus=Wide", S_CONTROLS_GUIDE, "every",
                  "[Meta]\nVersion=1\n[Display]\nMenus=Wide\n\n[Game]\nControlsGuide=every\n");
-    line_case(p, "[Meta]\nVersion=1\n[ game ]\n santahats = on\nSantaHats=on\n[Other]\nSantaHats=on\n", S_XMAS_HATS, "off",
-                 "[Meta]\nVersion=1\n[ game ]\n santahats = on\nSantaHats=off\n[Other]\nSantaHats=on\n");      /* the last one counts */
+    line_case(p, "[Meta]\nVersion=1\n[ game ]\n controlsguide = once\nControlsGuide=once\n[Other]\nControlsGuide=once\n", S_CONTROLS_GUIDE, "off",
+                 "[Meta]\nVersion=1\n[ game ]\n controlsguide = once\nControlsGuide=off\n[Other]\nControlsGuide=once\n");      /* the last one counts */
     line_case(p, "[Meta]\nVersion=1\n[Game]", S_DRAW_POOL, "1", "[Meta]\nVersion=1\n[Game]\nMoreObjects=1\n");
     /* the phone's and the track packs' rows of Extras */
     line_case(p, "[Meta]\nVersion=1\n[Display]\n; note\nRenderScale=100\nMenus=Wide\n", S_RENDER_SCALE, "125",
@@ -1375,10 +1375,10 @@ static void test_save_line(const char *root)
     line_case(p, "[Meta]\nVersion=1\n[Game]\n", S_MUSIC_MENUS, "play", "[Meta]\nVersion=1\n[Game]\nMusicInMenus=play\n");
     line_case(p, "[Meta]\nVersion=1\n[Game]\n", S_PACK_RACES, "1", "[Meta]\nVersion=1\n[Game]\nPackRaces=1\n");
     line_case(p, "[Meta]\nVersion=1\n[Game]\n", S_PACK_CHAIRS, "1", "[Meta]\nVersion=1\n[Game]\nMovingChairs=1\n");
-    line_case(p, "[Game]\nSantaHats=on\n", S_XMAS_HATS, "off", NULL);                /* an old file: left alone */
-    line_case(p, "[Meta]\nVersion=1\n", S_XMAS_HATS, "maybe", NULL);                 /* not a value of it */
-    line_case(p, "[Meta]\nVersion=1\n", S_XMAS_HATS, "on", "[Meta]\nVersion=1\n\n[Game]\nSantaHats=on\n");
-    CHECK(settings_load(&B, p, NULL) == SETTINGS_LOAD_OK && settings_choice_index(&B, S_XMAS_HATS) == 1);
+    line_case(p, "[Game]\nControlsGuide=once\n", S_CONTROLS_GUIDE, "off", NULL);                /* an old file: left alone */
+    line_case(p, "[Meta]\nVersion=1\n", S_CONTROLS_GUIDE, "maybe", NULL);                 /* not a value of it */
+    line_case(p, "[Meta]\nVersion=1\n", S_CONTROLS_GUIDE, "once", "[Meta]\nVersion=1\n\n[Game]\nControlsGuide=once\n");
+    CHECK(settings_load(&B, p, NULL) == SETTINGS_LOAD_OK && settings_choice_index(&B, S_CONTROLS_GUIDE) == 1);
     rm(p);
     rmdir_(root);
     settings_defaults(&B);

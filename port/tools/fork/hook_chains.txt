@@ -17,3 +17,11 @@
 # The terrain draw: the distance fog (consulted first) calls drawdist's
 # hook (draw distance / its log / the lighting map) itself.
 0x000F8F10 distfog.c:hook_distfog_000F8F10 drawdist.c:hook_drawdist_000F8F10
+
+# Race_ResetPlayerRoster: netplay (consulted first) and the race log seed pin
+# (OT_RACE_SEED, test builds only) -- only one is consulted per run; no direct calls.
+0x0002E040 netplay/np_net.c:hook_2E040 ot_racelog.c:hook_2E040
+
+# The player think: netplay (consulted first), the race log (chains to the next), and the test
+# autopilot -- lookups of which one is consulted per run; no direct calls.
+0x0005BEB0 netplay/np_net.c:hook_5BEB0 autopilot.c:hook_5BEB0

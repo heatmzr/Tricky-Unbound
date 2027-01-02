@@ -39,16 +39,23 @@
  * points at the menu screen: ot_tapmenu_point.
  * There it is off unless OT_VR_POINT=1 (or "all", every screen) is set.
  */
-#if defined(__ANDROID__) && (defined(OT_PHONE) || defined(OT_XR))
+#if defined(_WIN32) || (defined(__ANDROID__) && (defined(OT_PHONE) || defined(OT_XR)))
+#ifdef _WIN32
+#define NOGDI                   /* wingdi.h has its own TA_LEFT, TA_RIGHT (ot_touch.h) */
+#endif
 #include <windows.h>
 #include <xinput.h>
+#ifndef _WIN32
 #include <pthread.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <unistd.h>
-
 #include "ot_posix.h"
+#endif
+
 #include "recomp/recomp_types.h"
 #include "ot_touch.h"
 #include "ot_tapmenu.h"
@@ -68,6 +75,7 @@
 
 #define VT_OPTIONS  0x00199918u     /* the Options page */
 #define VT_TRICKBOOK 0x00198278u    /* the Trick Book page */
+#define VT_MOVIE    0x001965E8u     /* the page while a movie plays */
 #define VT_SLIDER   0x00198728u     /* a slider on an Options row */
 
 /* ── Guest memory, read only, every pointer checked ─────────────────── */
@@ -242,7 +250,7 @@ static struct {
 static int enabled(void)
 {
     if (s_on < 0) {
-#ifdef OT_PHONE
+#if defined(OT_PHONE) || defined(_WIN32)    /* Windows: only called when it is set (tapwin.c) */
         const char *e = getenv("OT_TAPMENU");
 #else
         const char *e = getenv("OT_VR_POINT");
@@ -308,6 +316,7 @@ void ot_tapmenu_point(float mx, float my, int kind)
 
 void ot_tapmenu_cancel(void)
 {
+    s_tap = s_swipe = 0;                    /* a tap can wait for a carousel to stop */
     s_click = s_soft = 0;
 #ifndef OT_PHONE
     s_ckn = 0;
@@ -598,7 +607,7 @@ static uint32_t pause_panel(void) { return otrm_pause(); }
  * pointer (Quest) only where every screen is open. */
 static int pause_open(void)
 {
-#ifdef OT_PHONE
+#if defined(OT_PHONE) || defined(_WIN32)
     return 1;
 #else
     return s_on == 2 || s_probe_all;
@@ -982,6 +991,27 @@ static int row_at(const List *L, float y)
     return hit;
 }
 
+/* The title's words (Start Game / DVD Content) are drawn larger and lower than
+ * other lists': their middles are 15 below the rows' y (330 and 360; measured
+ * on a PC, 2026-12-26), so its bands start at the rows' y, not 6 above it,
+ * with 6 more over the first row and 12 under the last. A tap's y, moved to
+ * where the usual bands have it. */
+#define VT_TITLE    0x00199498u
+#define TITLE_DOWN  6.0f
+#define TITLE_OVER  6.0f
+#define TITLE_UNDER 12.0f
+static float rows_y(uint32_t page, const List *L, float y)
+{
+    float top, end;
+    if (rd(page) != VT_TITLE || L->n != 2 || L->y[1] <= L->y[0]) return y;
+    top = L->y[0] - 6.0f;
+    end = L->y[1] - 6.0f + (L->y[1] - L->y[0]);
+    y -= TITLE_DOWN;
+    if (y < top && y >= top - TITLE_OVER) return top;
+    if (y > end && y <= end + TITLE_UNDER) return end;
+    return y;
+}
+
 static float min_x(const List *L)
 {
     float m = 1e9f;
@@ -1005,7 +1035,6 @@ static void resolve_columns(uint32_t page, const List *O, uint32_t now)
 {
     static List C[MAXCOL];
     int nc = 0, i, col = -1, focus = -1, hit;
-    if (!more_open()) { log_miss(page, "columns: untested, every screen not open"); return; }
     for (i = 0; i < O->n; i++) {
         if (!read_list(page, O->item[i], &C[nc]) || C[nc].across || C[nc].cur_i < 0) {
             log_miss(page, "columns: a column is not a list");
@@ -1112,9 +1141,16 @@ static void resolve(uint32_t now)
     List L;
     uint16_t b;
     int i, hit = -1;
-    float best = 1e9f;
+    float best = 1e9f, ty;
     if (resolve_race(now) || resolve_points(now) || resolve_pause(now) || resolve_lesson(now) ||
         resolve_card(now)) return;
+#ifdef _WIN32                               /* a video: a tap skips it, as on the phone (ot_touch.c) */
+    if (page && rd(page) == VT_MOVIE) {
+        start(J_PRESS, page, NULL, 0, XINPUT_GAMEPAD_START, now);
+        printf("[tapmenu] video: skip\n");
+        return;
+    }
+#endif
     if (!page || !tested(page)) return;
     if ((b = legend_button(page, s_tx, s_ty)) != 0) {
         start(J_PRESS, page, NULL, 0, b, now);
@@ -1181,14 +1217,15 @@ static void resolve(uint32_t now)
      * from its y (the text's top) to the next row's, the last one as tall
      * as the one above it (or 30) */
     if (s_tx < rows_left(page, &L)) { log_miss(page, "left of the list"); return; }
+    ty = rows_y(page, &L, s_ty);
     for (i = 0; i < L.n; i++) {
         float y0 = L.y[i] - 6.0f, h = 30.0f, d;
         int k;
         for (k = 0; k < L.n; k++)           /* the next row below this one */
             if (L.y[k] > L.y[i] && L.y[k] - L.y[i] < h + 30.0f && (h == 30.0f || L.y[k] - L.y[i] < h))
                 h = L.y[k] - L.y[i];
-        if (s_ty < y0 || s_ty > y0 + h) continue;
-        d = s_ty - L.y[i];
+        if (ty < y0 || ty > y0 + h) continue;
+        d = ty - L.y[i];
         if (d < 0) d = -d;
         if (d < best) { best = d; hit = i; }
     }
@@ -1297,6 +1334,20 @@ static int same_place(void)
     return J.page && top_page() == J.page;
 }
 
+/* Has the page's list been changed for another under a move? DVD Content's
+ * list is still sliding out when the jukebox opens on the same page: a move
+ * begun in it went on pressing in the jukebox for its 4 seconds. A column of
+ * the jukebox is an item of the page's list. */
+static int list_gone(void)
+{
+    List L;
+    int i;
+    if (J.kind != J_MOVE || J.race || !page_list(J.page, &L) || L.list == J.list) return 0;
+    if (is_columns(&L))
+        for (i = 0; i < L.n; i++) if (L.item[i] == J.list) return 0;
+    return 1;
+}
+
 /* Frames shown, counted by ot_touch_screen (every frame, before the swap). */
 static volatile uint32_t s_frames;
 static uint32_t frames(void) { return __atomic_load_n(&s_frames, __ATOMIC_RELAXED); }
@@ -1313,11 +1364,19 @@ static uint32_t frames(void) { return __atomic_load_n(&s_frames, __ATOMIC_RELAXE
 static uint32_t s_still_page, s_still;      /* the carousel's page; frames its row has stood still */
 static float s_still_y;
 
-/* the name row's y if the page is a carousel that takes taps */
+/* the name row's y if the page is a carousel that takes taps; in the jukebox,
+ * whose two columns come in from the sides, the first column's x (+1000, so
+ * that it counts while it is left of the screen) */
 static int carousel_y(uint32_t page, float *y)
 {
     List L;
-    if (!page || !tested_quiet(page) || !page_list(page, &L) || !L.across || is_columns(&L)) return 0;
+    if (!page || !tested_quiet(page) || !page_list(page, &L) || !L.across) return 0;
+    if (is_columns(&L)) {
+        List C;
+        if (!read_list(page, L.item[0], &C)) return 0;
+        *y = 1000.0f + C.x[0];
+        return 1;
+    }
     *y = L.y[0];
     return 1;
 }
@@ -1470,6 +1529,7 @@ static void boxes_now(uint32_t page, int race_up, uint32_t card)
                 n = add_box(b, n, 0.0f, 0.0f, 640.0f, 380.0f);  /* a carousel: all of it */
             } else {
                 float left = rows_left(page, &L);
+                int title = rd(page) == VT_TITLE && L.n == 2;    /* as rows_y */
                 for (i = 0; i < L.n; i++) {              /* each row's band, as resolve */
                     float h = 30.0f;
                     int k;
@@ -1477,7 +1537,11 @@ static void boxes_now(uint32_t page, int race_up, uint32_t card)
                         if (L.y[k] > L.y[i] && L.y[k] - L.y[i] < h + 30.0f &&
                             (h == 30.0f || L.y[k] - L.y[i] < h))
                             h = L.y[k] - L.y[i];
-                    n = add_box(b, n, left, L.y[i] - 6.0f, 640.0f, L.y[i] - 6.0f + h);
+                    if (title)
+                        n = add_box(b, n, left, L.y[i] - (i ? 0.0f : TITLE_OVER), 640.0f,
+                                    L.y[i] + h + (i ? TITLE_UNDER : 0.0f));
+                    else
+                        n = add_box(b, n, left, L.y[i] - 6.0f, 640.0f, L.y[i] - 6.0f + h);
                 }
             }
         }
@@ -1591,6 +1655,11 @@ uint16_t ot_tapmenu_pad(uint32_t now)
      * full length (the page can change while the game is taking it). */
     if ((J.race || J.kind != J_PRESS) && !same_place()) {
         J.kind = J_NONE;                    /* in the pause menu: never carry a press into a prompt */
+        return 0;
+    }
+    if (list_gone()) {
+        printf("[tapmenu] the page's list changed under a move: dropped\n");
+        J.kind = J_NONE;
         return 0;
     }
 

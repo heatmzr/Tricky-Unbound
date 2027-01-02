@@ -39,7 +39,11 @@
 #endif
 
 /* Must equal XBOX_TOTAL_RAM (xbox_memory_layout.h checks it). */
+#if defined(XBOX_BIG_ARENA) && XBOX_BIG_ARENA  /* Windows only: the compact fold is unused there */
+#define XBOX_COMPACT_RAM_SIZE   (160u * 1024u * 1024u)
+#else
 #define XBOX_COMPACT_RAM_SIZE   (140u * 1024u * 1024u)
+#endif
 #define XBOX_HW_APERTURE_VA     0xFD000000u
 #define XBOX_HW_APERTURE_SIZE   0x03000000u
 #define XBOX_COMPACT_HOST_SIZE  ((size_t)XBOX_COMPACT_RAM_SIZE + XBOX_HW_APERTURE_SIZE)

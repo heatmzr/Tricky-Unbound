@@ -19,6 +19,11 @@ void sub_00150950(void);   /* arena free(p): cdecl */
 #define VB_SLOTS        0x200u
 #define VB_DATA(ctx, slot, k) MEM32((ctx) + 0x18FE44u + 48u * (slot) + 16u * (k))
 #define PART_SLOT       0x60u      /* the part's vertex buffer slot */
+#define PART_REC        0x64u      /* the part's record: its own as long as the part exists */
+#define RECS            0x80u
+#define REC_LIST(ctx, r) MEM32((ctx) + 0x18E658u + 48u * (r))   /* triangle list, 16 bytes an entry; 0 = refused */
+#define REC_NLIST(ctx, r) MEM32((ctx) + 0x18E660u + 48u * (r))
+#define REC_SLOT(ctx, r) MEM32((ctx) + 0x18E66Cu + 48u * (r))   /* slot to release with the part; < 0 = none */
 #define PART_EDGES      0x184u     /* the part's edge count (s16): buffers of edges * 128 bytes */
 #define NAME_VB         0x001A2A40u  /* the game's own "VertexBuffer" allocation name */
 #define BALLAST_MAX     4096
@@ -29,8 +34,8 @@ static uint32_t s_ntest;
 static uint32_t s_creating;        /* part whose buffers 0x103900 is creating (until its slot is taken) */
 static int s_refused;              /* that part's buffers were refused and it was given a size-0 slot */
 static uint32_t s_refused_edges;
-static uint32_t s_shadowless[VB_SLOTS];   /* slot -> part not drawn, writer skipped (0: none) */
-static uint32_t s_nshadowless;
+static uint32_t s_undrawn[RECS + 1u];   /* record -> part not drawn, writer skipped (0: none); RECS = table full */
+static uint32_t s_nrefused;        /* parts refused since the start */
 static uint32_t s_nlogged;
 static uint32_t s_ballast[BALLAST_MAX];
 static int s_nballast;
@@ -86,22 +91,39 @@ static void arena_release(uint32_t ebp0)
 void hook_shadowvb_00103900(void);
 void hook_shadowvb_00103900(void)
 {
-    uint32_t part = MEM32(g_esp + 4u);
+    uint32_t part = MEM32(g_esp + 4u), ctx = g_ecx, ebp0 = g_seh_ebp;
+    uint32_t keep_eax, keep_ecx, keep_edx, esp0, rec, slot;
+    int nolist;
     if (s_fix < 0) shadowvb_init();
     if (!s_fix && !s_test_every) { sub_00103900(); return; }
     s_creating = part; s_refused = 0;
     sub_00103900();
     s_creating = 0;
-    if (s_refused) {
-        uint32_t keep_eax = g_eax, slot = MEM32(part + PART_SLOT);
-        MEM16(part + PART_EDGES) = (uint16_t)s_refused_edges;    /* the callers use it; the writer is skipped */
-        if (slot < VB_SLOTS) {
-            if (!s_shadowless[slot]) s_nshadowless++;
-            s_shadowless[slot] = part;
-        }
-        s_refused = 0;
-        g_eax = keep_eax;
+    if (!s_fix) return;
+    rec = MEM32(part + PART_REC); slot = MEM32(part + PART_SLOT);
+    if (rec > RECS || slot >= VB_SLOTS) { s_refused = 0; return; }   /* cannot happen */
+    if (s_refused) MEM16(part + PART_EDGES) = (uint16_t)s_refused_edges;   /* the callers use it; the writer is skipped */
+    /* The triangle list is not checked either: refused, it would be written at address 0. */
+    nolist = REC_NLIST(ctx, rec) != 0u && REC_LIST(ctx, rec) == 0u && (int16_t)MEM16(part + PART_EDGES) > 0;
+    s_undrawn[rec] = s_refused || nolist ? part : 0u;
+    if (s_undrawn[rec]) {
+        s_nrefused++;
+        if (nolist && !s_refused && s_nrefused == 1u)
+            fprintf(stderr, "[MEM] rider part %08X: triangle list refused, game arena full; this rider part is not drawn\n", part);
+        if (s_nrefused >= 8u && (s_nrefused & (s_nrefused - 1u)) == 0u)
+            fprintf(stderr, "[MEM] %u rider parts refused so far, game arena full; they are not drawn\n", s_nrefused);
     }
+    /* A slot whose first buffer is 0 looks free and goes to the next part as well. Give it back now: when this
+     * part goes, it must not release the buffers of the part that has the slot by then. */
+    if (rec < RECS && (s_refused || !VB_DATA(ctx, slot, 0))) {
+        keep_eax = g_eax; keep_ecx = g_ecx; keep_edx = g_edx; esp0 = g_esp;
+        PUSH32(g_esp, slot); PUSH32(g_esp, 0);
+        g_ecx = ctx; g_seh_ebp = ebp0;
+        sub_000FE260();
+        REC_SLOT(ctx, rec) = 0xFFFFFFFFu;
+        g_esp = esp0; g_eax = keep_eax; g_ecx = keep_ecx; g_edx = keep_edx;
+    }
+    s_refused = 0;
 }
 
 void hook_shadowvb_000FE100(void);
@@ -150,19 +172,15 @@ void hook_shadowvb_000FE100(void)
 void hook_shadowvb_000FE260(void);
 void hook_shadowvb_000FE260(void)
 {
-    if (s_nshadowless) {
-        uint32_t slot = MEM32(g_esp + 4u);
-        if (slot < VB_SLOTS && s_shadowless[slot]) { s_shadowless[slot] = 0; s_nshadowless--; }
-    }
-    sub_000FE260();
+    sub_000FE260();                          /* nothing to do here: refused parts are known by their record */
 }
 
 void hook_shadowvb_001033D0(void);
 void hook_shadowvb_001033D0(void)
 {
-    if (s_nshadowless) {
-        uint32_t part = MEM32(g_esp + 4u), slot = MEM32(part + PART_SLOT);
-        if (slot < VB_SLOTS && s_shadowless[slot] == part) {
+    if (s_nrefused) {
+        uint32_t part = MEM32(g_esp + 4u), rec = MEM32(part + PART_REC);
+        if (rec <= RECS && s_undrawn[rec] == part) {
             g_esp += 12u;                    /* skipped: ret 8 + fake return address */
             return;
         }

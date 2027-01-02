@@ -126,7 +126,6 @@ enum {
     S_MENU_ZOOMOUT,                     /* DISPLAY: Menus=Wide 3D view angle x k (aspect_set_menu_zoomout) */
     S_MENU_2D_SIZE,                     /* DISPLAY: Menus=Wide 2D size, percent (aspect_set_menu_2d) */
     S_LOADING_BARS,                     /* DISPLAY: Menus=Wide loading screen bars to the edges (aspect_set_loading_bars) */
-    S_XMAS_HATS,                        /* GAME: Santa hats on the riders (xmashats.h) */
     S_CONTROLS_GUIDE,                   /* hidden: the controls guide, phone and Quest (Options > Extras, extras.h) */
     S_FAR_LAND,                         /* hidden: a track pack's far mountains (Options > Extras, farland.h) */
     S_DRAW_POOL,                        /* hidden: twice the draw items (Options > Extras, drawpool.h) */

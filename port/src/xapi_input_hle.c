@@ -43,6 +43,7 @@
 
 #include "recomp/recomp_types.h"
 #include "controls.h"
+#include "tapwin.h"         /* the menus by touch (OT_TAPMENU) */
 #include "../../xboxrecomp/src/kernel/xbox_logstats.h"
 
 #ifndef XBOX_GUEST_REGS_IN_CPU /* else CPU registers: xbox_guest_regs.h */
@@ -197,11 +198,22 @@ static void autopress_hold(hle_state_t *s, WORD bit, int analog)
     else s->Gamepad.wButtons |= bit;
 }
 
+/* A@!3: three seconds after the mark, set once when the game reaches a known screen (casts.c). From then on the
+ * plain times, which only had to lead there, are ignored. Without a "!" in the script nothing changes. */
+static DWORD s_mark;
+static int s_marked;
+void xinput_hle_autopress_mark(void)
+{
+    if (s_marked) return;
+    s_marked = 1;
+    s_mark = GetTickCount();
+}
 
 static void autopress_into(hle_state_t *s)
 {
     static int parsed = 0, n = 0;
-    static struct { DWORD at_ms; WORD bit; int analog; } ev[AUTOPRESS_MAX];
+    static int bangs = 0;
+    static struct { DWORD at_ms; WORD bit; int analog, bang; } ev[AUTOPRESS_MAX];
     static DWORD t0 = 0;
     DWORD now = GetTickCount();
     int i;
@@ -216,7 +228,10 @@ static void autopress_into(hle_state_t *s)
             while (*e && *e != '@' && k < sizeof(name) - 1) name[k++] = *e++;
             name[k] = 0;
             if (*e != '@') break;
-            sec = strtod(e + 1, (char **)&e);
+            {
+                int bang = e[1] == '!';
+                sec = strtod(e + 1 + bang, (char **)&e);
+                bangs |= bang;
             {
                 double step = 0.0;
                 long reps = 1, r;
@@ -231,15 +246,18 @@ static void autopress_into(hle_state_t *s)
                             ev[n].at_ms = (DWORD)((sec + step * (double)r) * 1000.0);
                             ev[n].bit = names[k].bit;
                             ev[n].analog = names[k].analog;
+                            ev[n].bang = bang;
                             n++;
                         }
+            }
             }
             if (*e == ',') e++;
         }
         if (n) { fprintf(stderr, "  [XINPUT] autopress: %d event(s)\n", n); fflush(stderr); }
     }
     for (i = 0; i < n; i++) {
-        DWORD t = now - t0;
+        DWORD t = now - (ev[i].bang ? s_mark : t0);
+        if (bangs && ev[i].bang != s_marked) continue;
         if (t >= ev[i].at_ms && t < ev[i].at_ms + 300)
             autopress_hold(s, ev[i].bit, ev[i].analog);
     }
@@ -351,6 +369,7 @@ void sub_00180B89(void)   /* XInputGetState */
         else g_pad_present[port] = 0;
         if (port == 0) {
             if (host_input_enabled() || controls_fake_enabled()) controls_read_keyboard(&cp);
+            tapwin_pad(&cp);
             rc = 0;
         }
         s.Gamepad.wButtons = cp.buttons;

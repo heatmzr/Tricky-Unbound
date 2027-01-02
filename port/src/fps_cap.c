@@ -334,20 +334,20 @@ static void rva_note(uint32_t va, int ok)
 }
 
 /* Diff of guest memory pages (4 KB) around an extra render, sampled. */
-#define PG_MAX (0x08000000u >> 12)
+#define PG_MAX (XBOX_PTR_LIMIT >> 12)
 static uint64_t *s_pg;
 static uint32_t s_pg_hits[PG_MAX];
 
 static void pages_hash(uint64_t *out)
 {
     uint32_t va = 0;
-    while (va < 0x08000000u) {
+    while (va < XBOX_PTR_LIMIT) {
         MEMORY_BASIC_INFORMATION mbi;
         uintptr_t p = (uintptr_t)va + g_xbox_mem_offset;
         uint32_t end;
         if (!VirtualQuery((void *)p, &mbi, sizeof mbi)) break;
         end = (uint32_t)((uintptr_t)mbi.BaseAddress + mbi.RegionSize - g_xbox_mem_offset);
-        if (end > 0x08000000u || end <= va) end = 0x08000000u;
+        if (end > XBOX_PTR_LIMIT || end <= va) end = XBOX_PTR_LIMIT;
         if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
             for (; va < end; va += 0x1000u) {
                 const uint64_t *q = (const uint64_t *)((uintptr_t)va + g_xbox_mem_offset);
@@ -453,7 +453,7 @@ static int is_race_render(uint32_t st)
  * their animations ran at the render rate above 60). */
 static int hud_obj(uint32_t p, uint32_t len)
 {
-    return (p >= 0x1000u && p < 0x08000000u - len) || (p >= 0x80000000u && p < 0x84000000u - len);
+    return (p >= 0x1000u && p < XBOX_PTR_LIMIT - len) || (p >= 0x80000000u && p < 0x80000000u + XBOX_RAM_SPAN - len);
 }
 
 /* Panels of the race state st (only if it is InGameState), then the globals. */
@@ -495,7 +495,7 @@ static uint32_t hud_layout(HudLayout *l, uint32_t st)
 
 static int hud_ptr(uint32_t v)
 {
-    return !(v & 3u) && ((v >= 0x10000u && v < 0x08000000u) || (v > 0x80000000u && v < 0x84000000u));
+    return !(v & 3u) && ((v >= 0x10000u && v < XBOX_PTR_LIMIT) || (v > 0x80000000u && v < 0x80000000u + XBOX_RAM_SPAN));
 }
 /* a -> b looks like a pointer change (set, cleared or replaced) */
 static int hud_ptr_pair(uint32_t a, uint32_t b)
@@ -1814,8 +1814,8 @@ static uint32_t fx_object(uint32_t r)
     v = MEM32(r + TT_VISUAL);
     if (v < 0x1000u || (v & 3u)) return 0;
     e = MEM32(v + FX_EFFECTS);
-    if (e < 0x10000u || (e & 3u) || (e & 0x7FFFFFFFu) + FX_SPAN >= 0x04000000u
-        || ((e & 0x80000000u) && (e & 0xFC000000u) != 0x80000000u))
+    if (e < 0x10000u || (e & 3u) || (e & 0x7FFFFFFFu) + FX_SPAN >= XBOX_RAM_SPAN
+        || ((e & 0x80000000u) && (e & XBOX_RAM_ALIAS_HI) != 0x80000000u))
         return 0;
     return e;
 }

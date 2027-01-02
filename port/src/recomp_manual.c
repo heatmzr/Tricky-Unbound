@@ -39,6 +39,7 @@
 #include "hud_anchor.h"
 #include "fullfade.h"
 #include "knockdown.h"
+#include "ot_racelog.h"
 #include "ps2legend.h"
 #include "ctlscheme.h"
 #include "strmwalk.h"
@@ -46,15 +47,23 @@
 #include "riderlod.h"
 #include "riderarena.h"
 #include "shadowvb.h"
+#include "partloop.h"
+#include "texfree.h"
+#include "texforget.h"
+#include "riderparts.h"
 #include "rider_solid.h"
 #include "weather.h"
+#include "autopilot.h"          /* test: player 1 rides on the AI (XBOX_AUTOPILOT) */
+#include "s3tex.h"              /* texture pool for stream sections (XBOX_S3TEX) */
+#include "packgate.h"           /* gate start for course packs (XBOX_PACK_GATESTART) */
+#include "s3link.h"             /* stream sections into the running world (XBOX_S3LINK) */
 #include "netplay/np_net.h"
 #include "netplay/np_menu.h"
 #include "tvthin.h"
 #include "alttracks.h"
 #include "customlook.h"
 #include "extras.h"
-#include "xmashats.h"
+#include "guestrider.h"
 #include "../../xboxrecomp/src/kernel/xbox_perf.h"
 #include "../../xboxrecomp/src/kernel/xbox_memory_layout.h"
 extern void (*perf_lookup(unsigned int xbox_va))(void);
@@ -172,7 +181,7 @@ void hook_lockrect_0016B1C0(void)
     pitch = (uint32_t)MEM32(plr);
     pbits = (uint32_t)MEM32(plr + 4);
 
-    if (pbits < 0xF0000000u || pbits >= 0xF4000000u) return;
+    if (pbits < 0xF0000000u || pbits >= 0xF0000000u + XBOX_RAM_SPAN) return;
     if (pitch < 0x400u || pitch > 0x4000u) return;
 
     {
@@ -220,6 +229,7 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
     if (!looks_read) {
         looks_read = 1;
         customlook_count();
+        guestrider_lookup(0x00089980u, 0);
     }
 
     /* The push-buffer kick -- see the note above. */
@@ -256,6 +266,12 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
         if (fn) return fn;
     }
 
+    /* Stream sections (s3link.h): only with XBOX_S3LINK=1 */
+    {
+        recomp_func_t fn = s3link_lookup(xbox_va);
+        if (fn) return fn;
+    }
+
     /* Draw distance Far / Max (XBOX_DRAW_DISTANCE) -- in Original
      * (default) none is handed out (see drawdist.h). */
     {
@@ -277,11 +293,10 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
         if (fn) return fn;
     }
 
-    /* Santa hats on the riders in December (XBOX_XMAS_HATS, see xmashats.h);
-     * before the fades: its strip draw goes on to theirs. */
-    {
-        recomp_func_t fn = xmashats_lookup(xbox_va);
-        if (fn) return fn;
+    /* A guest rider is drawn at his own size (guestrider.h). */
+    if (xbox_va == 0x000FDF30u) {
+        recomp_func_t gr = guestrider_lookup(xbox_va, 0);
+        if (gr) return gr;
     }
 
     /* Full-screen fades over the whole screen, not the TV safe area (see
@@ -341,6 +356,33 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
         if (fn) return fn;
     }
 
+    /* Rider parts whose textures were refused: not drawn (XBOX_FIX_PARTLOOP, default 1; see partloop.h). */
+    {
+        recomp_func_t fn = partloop_lookup(xbox_va);
+        if (fn) return fn;
+    }
+
+    /* Graphics resources: a header that lies in the game arena is not freed into
+     * the graphics library's heap (XBOX_FIX_TEXFREE, default 1; see texfree.h). */
+    {
+        recomp_func_t fn = texfree_lookup(xbox_va);
+        if (fn) return fn;
+    }
+
+    /* The game's textures: once freed, no stage and no table entry keeps their
+     * addresses (XBOX_FIX_TEXFORGET, default 1; see texforget.h). */
+    {
+        recomp_func_t fn = texforget_lookup(xbox_va);
+        if (fn) return fn;
+    }
+
+    /* Riders whose head, body or board file was refused keep only the parts they
+     * have (XBOX_FIX_RIDERPARTS, default 1; see riderparts.h). */
+    {
+        recomp_func_t fn = riderparts_lookup(xbox_va);
+        if (fn) return fn;
+    }
+
     /* A rider behind a see-through surface: the solid texels of their parts
      * are drawn with the opaque ones, added once a view's list is sorted
      * (XBOX_FIX_RIDERSOLID, default 1; see rider_solid.h). From upstream 0.1.9. */
@@ -361,6 +403,22 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
      * level load and roster hooks. Off by default: none is handed out. */
     if (g_np_net_on) {
         recomp_func_t fn = np_net_lookup(xbox_va);
+        if (fn) return fn;
+    }
+    /* Race-state log for comparison runs (OT_RACELOG=1, ot_racelog.h). Off by
+     * default: none is handed out. After netplay, which keeps 0x05BEB0. */
+    {
+        recomp_func_t fn = ot_racelog_lookup(xbox_va);
+        if (fn) return fn;
+    }
+    /* Texture pool for stream sections (s3tex.h): placeholders made at the course Commit. */
+    { recomp_func_t fn = s3tex_lookup(xbox_va); if (fn) return fn; }
+    /* Gate start for course packs (packgate.h): the start-setup flag set to 1 on a pack. */
+    { recomp_func_t fn = packgate_lookup(xbox_va); if (fn) return fn; }
+    /* Test autopilot (XBOX_AUTOPILOT=1, autopilot.h): player 1 rides on the game's AI. Off by
+     * default and never with netplay; after the race log, which also takes 0x05BEB0. */
+    {
+        recomp_func_t fn = autopilot_lookup(xbox_va);
         if (fn) return fn;
     }
     /* The title's MULTIPLAYER item (XBOX_NET_MENU=1, netplay/np_menu.h):
@@ -401,6 +459,9 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va)
             recomp_func_t h = customlook_lookup(xbox_va, fn);
             if (h) fn = h;
             h = extras_lookup(xbox_va, fn);
+            if (h) fn = h;
+            /* A guest rider's row in the rider select (XBOX_GUEST_RIDER, guestrider.h) */
+            h = guestrider_lookup(xbox_va, fn);
             if (h) fn = h;
         }
         if (fn) return fn;

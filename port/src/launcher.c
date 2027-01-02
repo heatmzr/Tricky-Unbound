@@ -258,7 +258,6 @@ static void fork_defaults(LauncherConfig *c)
     snprintf(c->alt_tracks, sizeof c->alt_tracks, "off");   /* AltTracks: the original tracks */
     snprintf(c->alt_lift, sizeof c->alt_lift, "off");       /* AltTracksLift: the route as built */
     c->alt_liftride = 0;                                     /* AltTracksLiftRide: off */
-    c->xmas_hats = 0;                   /* SantaHats: auto, in December */
     c->custom_look = 0;                 /* CustomLook: off */
     c->lightmap_smooth = 0;             /* the terrain's lightmap filtered as the title does */
     c->render_scale = 100;              /* the 3D at the render size: nothing changes */
@@ -335,8 +334,6 @@ static void fork_from_settings(LauncherConfig *c, const Settings *s)
     snprintf(c->alt_tracks, sizeof c->alt_tracks, "%s", settings_get(s, S_ALT_TRACKS));
     snprintf(c->alt_lift, sizeof c->alt_lift, "%s", settings_get(s, S_ALT_TRACKS_LIFT));
     c->alt_liftride = settings_get_bool(s, S_ALT_TRACKS_LIFTRIDE);
-    i = settings_choice_index(s, S_XMAS_HATS);
-    c->xmas_hats = i > 0 ? i : 0;
     c->custom_look = settings_get_bool(s, S_CUSTOM_LOOK);
     i = settings_choice_index(s, S_CONTROLS_GUIDE);
     c->guide = i > 0 ? i : 0;
@@ -364,7 +361,7 @@ static void fork_from_settings(LauncherConfig *c, const Settings *s)
 
 /* What Options > Extras can change (extras.c), and whether each was set already. */
 static const char *const k_extras_env[] = {
-    "XBOX_XMAS_HATS", "XBOX_CUSTOM_LOOK", "OT_TOUCH_GUIDE", "OT_VR_GUIDE", "XBOX_FAR_LAND", "XBOX_DRAW_POOL",
+    "XBOX_CUSTOM_LOOK", "OT_TOUCH_GUIDE", "OT_VR_GUIDE", "XBOX_FAR_LAND", "XBOX_DRAW_POOL",
     "OT_MUSIC_MENUS", "XBOX_ALTTRACKS_RACE", "XBOX_ALTTRACKS_CHAIRS", "XBOX_RENDER_SCALE",
 };
 static unsigned s_env_had;                      /* bit i: k_extras_env[i] */
@@ -484,8 +481,7 @@ void launcher_fork_apply(const LauncherConfig *cfg, const char *source)
         fork_set(line, sizeof line, "XBOX_ALTTRACKS_LIFT", cfg->alt_lift, source);
     if (cfg->alt_tracks[0] && strcmp(cfg->alt_tracks, "off") != 0 && cfg->alt_liftride)
         fork_set(line, sizeof line, "XBOX_ALTTRACKS_LIFTRIDE", "1", source);
-    /* Santa hats (xmashats.h) and the Custom Look item (customlook.h): the defaults set nothing. */
-    if (cfg->xmas_hats) fork_set(line, sizeof line, "XBOX_XMAS_HATS", cfg->xmas_hats == 1 ? "on" : "off", source);
+    /* The Custom Look item (customlook.h): the default sets nothing. */
     if (cfg->custom_look) fork_set(line, sizeof line, "XBOX_CUSTOM_LOOK", "1", source);
     /* The rest of Options > Extras (extras.h): off sets nothing either. */
     if (cfg->guide > 0 && cfg->guide <= 3) {

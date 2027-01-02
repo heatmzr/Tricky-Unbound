@@ -9,6 +9,7 @@
 #include <windows.h>
 #include "recomp/recomp_types.h"
 #include "weather.h"
+#include "courselight.h"
 
 void sub_000FD3E0(void);    /* per-track fog and light setup (thiscall: ecx = gfx, no arg) */
 void sub_000DEE40(void);    /* SnowFallMan_RenderSnowfall (thiscall: ecx = snowfall, no arg) */
@@ -53,6 +54,7 @@ void hook_weather_000FD3E0(void)
         sub_000FD3E0();
         MEM8(lvl + LVL_WEATHER) = w;
     }
+    courselight_apply(gfx);        /* a course pack's own light (courselight.c), after the game's */
     s_noted = 0;
     if (w && gfx >= 0x10000u) {
         float p = track_chance(lvl);

@@ -30,6 +30,7 @@
  *   +4  bits 0..15 length in samples, bit 30 BUP, bit 31 IOC
  */
 
+#include "../kernel/xbox_big_arena.h"  /* XBOX_RAM_MASK */
 #include "aci_mmio.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,7 +69,7 @@ static uint32_t guest_rd32(uint32_t pa)
     /* Guest physical, folded the same way the recompiler folds the RAM
      * mirrors. A descriptor pointing outside RAM is a driver bug, not
      * something to fault the process over. */
-    uint32_t off = pa & 0x03FFFFFFu;
+    uint32_t off = pa & XBOX_RAM_MASK;
     if (!g_apu_ram_ptr) return 0;
     return (uint32_t)g_apu_ram_ptr[off]
          | ((uint32_t)g_apu_ram_ptr[off + 1] << 8)

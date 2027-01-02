@@ -109,9 +109,6 @@ static const SettingChoice k_snow_look[] = {
 };
 /* XBOX_WEATHER (weather.h): the original game's snowfall fog, or the
  * snowfall without it, as in the PS2 version. */
-static const SettingChoice k_xmas_hats[] = {
-    { "auto", "In December" }, { "on", "Always" }, { "off", "Never" },
-};
 static const SettingChoice k_controls_guide[] = {
     { "off", "Off" }, { "once", "Once" }, { "every", "Every start" }, { "hints", "Hints only" },
 };
@@ -324,9 +321,6 @@ static const SettingDef k_reg[SETTINGS_COUNT] = {
     [S_CUSTOM_LOOK] = { "Game", "CustomLook", T_NONE, NULL, "Custom looks",
         "A \"Custom Look\" item in the game's Options (open it with the Options button, e.g. on the rider select): pick one of your own looks from the looks folder beside the game, or Original. A look is a folder with rider files (data\\char) and pictures (designs) you made from your own disc. Pictures show from the next race, changed models after a restart (see docs/custom-riders.md). Off: the game's Options.",
         BOOL_("0"), "XBOX_CUSTOM_LOOK", SETTING_PC | SETTING_HIDDEN, NOP },
-    [S_XMAS_HATS] = { "Game", "SantaHats", T_GAME, "HOLIDAYS", "Santa hats",
-        "A Santa hat on every rider, in the menus and on the course. In December: on for the whole of December by this device's date, off the rest of the year. Looks only; the riding is the same.",
-        CHOICE(k_xmas_hats, "auto"), "XBOX_XMAS_HATS", SETTING_PC, NOP },
     [S_CONTROLS_GUIDE] = { "Game", "ControlsGuide", T_NONE, NULL, "Controls guide",
         "Phone, tablet and Quest: pages that show the controls on Select Mode, and a hint line where the game waits for a button. Once: the pages one time; Every start: at each start; Hints only: no pages. On the Quest anything but Off is On.",
         CHOICE(k_controls_guide, "off"), "OT_TOUCH_GUIDE, OT_VR_GUIDE", SETTING_PC | SETTING_HIDDEN, NOP },

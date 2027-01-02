@@ -192,6 +192,19 @@ static BOOL iso_try_open(PXBOX_OBJECT_ATTRIBUTES oa, PHANDLE out, NTSTATUS *stat
 
 /* The Nt*File calls on a virtual ISO handle (both backends route here). */
 
+static xbox_file_patch_fn s_patch;       /* xbox_file_set_patch: one file of the disc image, changed as it is read */
+static uint32_t s_patch_sector;
+
+int xbox_file_set_patch(const char *rel, xbox_file_patch_fn fn)
+{
+    uint32_t sector = 0, size = 0;
+    uint8_t attrs = 0;
+    if (!fn || !rel || !xdvdfs_is_mounted() || !xdvdfs_find(rel, &sector, &size, &attrs) || !size) return 0;
+    s_patch_sector = sector;
+    s_patch = fn;
+    return 1;
+}
+
 /* An explicit ByteOffset is a positioned read and must not disturb the
  * handle's own position; otherwise read sequentially and advance it. */
 static NTSTATUS iso_read(iso_handle *ih, HANDLE Event, PXBOX_IO_STATUS_BLOCK IoStatusBlock,
@@ -206,6 +219,7 @@ static NTSTATUS iso_read(iso_handle *ih, HANDLE Event, PXBOX_IO_STATUS_BLOCK IoS
         if (got) memcpy(Buffer, ih->mem + off, got);
     } else {
         got = xdvdfs_read(ih->sector, ih->size, off, Buffer, Length);
+        if (s_patch && got && ih->sector == s_patch_sector) s_patch(off, (uint8_t *)Buffer, got);
     }
     if (!(ByteOffset && ByteOffset->QuadPart >= 0))
         ih->pos = off + got;

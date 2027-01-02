@@ -3040,7 +3040,7 @@ void keep_out_of_front()
  * writes those lines itself): taken over, so the next Save here doesn't put the old values back. */
 void settings_from_game()
 {
-    static const int k_ids[] = { S_XMAS_HATS, S_CUSTOM_LOOK, S_CONTROLS_GUIDE, S_FAR_LAND, S_DRAW_POOL,
+    static const int k_ids[] = { S_CUSTOM_LOOK, S_CONTROLS_GUIDE, S_FAR_LAND, S_DRAW_POOL,
                                   S_MUSIC_MENUS, S_PACK_RACES, S_PACK_CHAIRS };
     bool changed = false;
     if (!g.set || g.ini_write.empty()) return;

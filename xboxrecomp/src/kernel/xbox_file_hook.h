@@ -39,6 +39,11 @@ void xbox_file_add_hook_large(xbox_file_hook_match_fn match,
 void xbox_file_set_hook(xbox_file_hook_match_fn match,
                         xbox_file_hook_rewrite_fn rewrite);
 
+/* For files too big to hold in memory: `fn` sees every block read from one file of the mounted disc image
+ * (path inside the image, "data\\audio\\speech.big") and may change it, same size. Returns 0 without an image. */
+typedef void (*xbox_file_patch_fn)(uint32_t offset, uint8_t *bytes, uint32_t count);
+int xbox_file_set_patch(const char *rel, xbox_file_patch_fn fn);
+
 #ifdef __cplusplus
 }
 #endif

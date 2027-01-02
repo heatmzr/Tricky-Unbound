@@ -47,6 +47,7 @@
 #include "xbox_file_hook.h"
 #include "recomp/recomp_types.h"
 #include "alttracks.h"
+#include "courselight.h"
 
 #ifdef _WIN32
 void d3d8_RequestScreenshot(const wchar_t *path);
@@ -174,6 +175,7 @@ const char *alttracks_served_root(void)
 static int match(const char *xbox_path)
 {
     char p[1200];
+    courselight_file(xbox_path);          /* the menus' stage: the pack's light goes back */
     if (s_builtin) return 0;
     return host_path(xbox_path, p, sizeof p) && file_exists(p);
 }
@@ -1100,7 +1102,7 @@ void (*alttracks_lookup(unsigned int xbox_va, void (*next)(void)))(void)
  * A chair the pack moves by itself (a script object of its own runs it: +0x64 set)
  * is left alone, also when that only starts during the ride. */
 #define WORLD_DATA   0x001FAF90u    /* world 0x1FAF88 +8: the course .xbd at race time (ResolveInstances 0x13B320, 0x04EC8C) */
-#define GUEST_TOP    0x04000000u    /* 64 MB: every pointer read here must be below it, */
+#define GUEST_TOP    XBOX_RAM_SPAN  /* 64 MB (128 with XBOX_BIG_ARENA): every pointer read here must be below it, */
 #define GUEST_LOW(p) ((p) & 0x7FFFFFFFu)    /* once the 0x80000000 of the same memory's other address is off */
 #define CHAIR_MAX    2048
 

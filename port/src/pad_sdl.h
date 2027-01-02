@@ -41,6 +41,11 @@ BOOL padsdl_state(int slot, DWORD id, XINPUT_GAMEPAD *out);   /* FALSE: that pad
 void padsdl_rumble(int slot, DWORD id, WORD left, WORD right); /* XInput motor speeds */
 void padsdl_set_player(int slot, DWORD id, int player); /* its lights: player 0..3, -1 none */
 void padsdl_name(int slot, DWORD id, char *buf, size_t size);  /* "" if gone */
+/* What each open pad's lights can do, as SDL says, by slot (0: empty, or no
+ * lights): padlight.h's PADLIGHT_CAP_COLOUR a light bar of any colour
+ * (DualSense, DualShock 4), PADLIGHT_CAP_ROW a row of player lights
+ * (DualSense). Returns how many pads have any. */
+int  padsdl_light_caps(unsigned caps[PADSDL_SLOTS]);
 /* Before the process ends: every motor stopped and the pads closed, waited
  * for at most wait_ms; then the pads are no longer read. Nothing to wait for
  * if no pad is open. */

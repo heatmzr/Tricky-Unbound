@@ -251,6 +251,85 @@ public class PhoneActivity extends SDLActivity {
         }
     }
 
+    // A pad's lights through Android (padlight.c, OT_PAD_LIGHTS): a DualSense
+    // over Bluetooth, whose light bar and player lights Android's own driver
+    // has. argb = the light bar's colour; lights = how many player lights
+    // (0..4 = 1..5), -1 none, -2 the player's number (left as it is).
+    // Android 12 and later (LightsManager); before that, nothing happens.
+    public static void padLight(int vendor, int product, int nth, int argb, int lights) {
+        if (Build.VERSION.SDK_INT < 31) return;
+        InputDevice dev = sdlPad(vendor, product, nth);
+        if (dev == null) return;
+        try {
+            PadLights.set(dev, argb, lights);
+        } catch (Exception ex) {
+            Log.w(TAG, "controller light: " + ex);
+        }
+    }
+
+    // What a pad's lights can do through Android, for the "Controller lights"
+    // setting (lightcaps.h): 1 a light of any colour, 2 player lights, 0 none
+    // (also before Android 12, or a pad Android lists no lights for).
+    public static int padLightCaps(int vendor, int product, int nth) {
+        if (Build.VERSION.SDK_INT < 31) return 0;
+        InputDevice dev = sdlPad(vendor, product, nth);
+        if (dev == null) return 0;
+        try {
+            return PadLights.caps(dev);
+        } catch (Exception ex) {
+            Log.w(TAG, "controller lights: " + ex);
+            return 0;
+        }
+    }
+
+    // Apart, so Android 10 and 11 never load the classes it uses.
+    private static final class PadLights {
+        static int caps(InputDevice dev) {
+            int c = 0;
+            for (android.hardware.lights.Light l : dev.getLightsManager().getLights()) {
+                if (l.hasRgbControl()) c |= 1;
+                else if (l.getType() == android.hardware.lights.Light.LIGHT_TYPE_PLAYER_ID) c |= 2;
+            }
+            return c;
+        }
+
+        private static final java.util.HashMap<Integer, android.hardware.lights.LightsManager.LightsSession> sSessions = new java.util.HashMap<>();
+        private static final java.util.HashSet<Integer> sLogged = new java.util.HashSet<>();
+
+        static synchronized void set(InputDevice dev, int argb, int lights) {
+            android.hardware.lights.LightsManager lm = dev.getLightsManager();
+            java.util.List<android.hardware.lights.Light> all = lm.getLights();
+            if (sLogged.add(dev.getId())) {
+                StringBuilder b = new StringBuilder();
+                for (android.hardware.lights.Light l : all)
+                    b.append(' ').append(l.getName()).append("(type ").append(l.getType())
+                     .append(l.hasRgbControl() ? ", rgb" : "").append(')');
+                Log.i(TAG, "controller \"" + dev.getName() + "\" lights:" + (all.isEmpty() ? " none" : b.toString()));
+            }
+            if (all.isEmpty()) return;
+            android.hardware.lights.LightsRequest.Builder req = new android.hardware.lights.LightsRequest.Builder();
+            int n = 0;
+            for (android.hardware.lights.Light l : all) {
+                if (l.hasRgbControl()) {
+                    req.addLight(l, new android.hardware.lights.LightState.Builder().setColor(argb).build());
+                    n++;
+                } else if (l.getType() == android.hardware.lights.Light.LIGHT_TYPE_PLAYER_ID && lights >= -1) {
+                    // -1: no player light; else the pattern of player lights+1
+                    req.addLight(l, new android.hardware.lights.LightState.Builder()
+                            .setPlayerId(lights < 0 ? 0 : lights + 1).build());
+                    n++;
+                }
+            }
+            if (n == 0) return;
+            android.hardware.lights.LightsManager.LightsSession s = sSessions.get(dev.getId());
+            if (s == null) {
+                s = lm.openSession();
+                sSessions.put(dev.getId(), s);
+            }
+            s.requestLights(req.build());
+        }
+    }
+
     // SDL's list of joysticks (org.libsdl.app.SDLControllerManager's
     // handler, field mJoysticks: SDLJoystick objects with device_id), read
     // by reflection; null when this SDL has none of it.
