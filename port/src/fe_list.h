@@ -21,6 +21,8 @@ void sub_00150DB0(void);            /* Mem_Fill(ptr, val, size) cdecl */
 void sub_00085BE0(void);            /* cFEState_ctor */
 void sub_00087300(void);            /* cFEState_BuildFramedList(textId, y, legend), ret 12 */
 void sub_000A6840(void);            /* cFE3DWText_ctor(state, list, font), ret 12 */
+void sub_00085510(void);            /* cFEState_OnFocusChanged(old, new item), ret 8 */
+void sub_000A3940(void);            /* Container_At(index), ret 4 */
 void sub_00087350(void);            /* cFEState_LayoutList */
 
 #define FE_APP       0x001E3C7Cu
@@ -155,13 +157,21 @@ FE_UNUSED static uint32_t page_frame(uint32_t s)
 /* Build, second half: laid out, the cursor on row `cursor`, the title set. */
 FE_UNUSED static void page_finish(uint32_t s, uint32_t title, uint32_t cursor)
 {
-    uint32_t a[1], g, p;
+    uint32_t a[2], g, p, list = MEM32(s + 0x34u);
     int n;
     gcall(sub_00087350, s, 0, 0);
     MEM32(s + 0x1Cu) = 0;
     MEM8(s + 0x24u) = 1;
     a[0] = cursor;
-    vcall(MEM32(s + 0x34u), 0xACu, 1, a);
+    vcall(list, 0xACu, 1, a);
+    if (cursor) {
+        /* LayoutList has started the first row's highlight and the line above only moves
+         * the cursor: move the highlight too, as the original's OnResume (0x099060). */
+        a[0] = 0;
+        a[0] = gcall(sub_000A3940, list + 0xF8u, 1, a);          /* the first row */
+        a[1] = MEM32(list + 0x120u);                             /* the current one */
+        gcall(sub_00085510, s, 2, a);
+    }
     g = MEM32(s + 0x38u);                                        /* the title widget showing FE_TITLE_ID */
     for (n = 0, p = g >= 0x1000u ? MEM32(g + 0x100u) : 0; p >= 0x1000u && p != g + 0x104u && n < 32;
          n++, p = MEM32(p + 0x0Cu))
