@@ -110,7 +110,8 @@ Put the `looks` folder beside the game, open Options (for example on the rider s
 - The game remembers the look in `looks/active.txt` and puts it on again at the next start.
 - One look is on at a time. It changes every rider and outfit it holds pictures or models for, for all players.
 - Where a look and the designs folder both hold a picture for the same texture, the look's is drawn.
-- The list shows up to 15 looks. Use names of up to 31 plain letters, digits and spaces.
+- Keep it to seven looks for now: the list holds up to 15, but it doesn't scroll, and with more than seven the last rows
+  run off the panel and are hard to read. Use names of up to 31 plain letters, digits and spaces.
 - Looks contain parts of the game's own pictures and models. Don't share a look made from exported game art.
 
 Tested on Windows only.
