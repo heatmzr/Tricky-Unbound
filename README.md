@@ -77,6 +77,8 @@ you have, and what happened. Please don't attach game files or builds.
 - Built on [OpenTricky](https://github.com/GiZcesi/OpenTricky) (its public source, 0.1.13),
   [OpenTrickyNX](https://github.com/DevCrashDay/OpenTrickyNX) and
   [xboxrecomp](https://github.com/sp00nznet/xboxrecomp). Everyone is credited in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+- [SSX-Library](https://github.com/GlitcherOG/SSX-Library) by Archy (GlitcherOG) and contributors was a reference for the
+  game's file formats; the layout in our rider model tool follows it.
 - [GPL-3.0-only](LICENSE), like OpenTricky's public source. Files marked MIT can be reused under MIT; third-party code keeps its own
   licence.
 - A fan project, not affiliated with Electronic Arts, Microsoft, Meta, Google or the OpenTricky team. *SSX* and

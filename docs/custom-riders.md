@@ -133,4 +133,4 @@ parts of the game's own archives, so don't share it.
 
 ## Credits
 
-The `.mxf` layout comes from GlitcherOG's open-source SSX-Library (`FileHandlers/Models/SSXTricky/TrickyXboxMXF.cs`).
+The `.mxf` layout comes from GlitcherOG's open-source SSX-Library (`FileHandlers/Models/SSXTricky/TrickyXboxMXF.cs`, GPL-3.0), so `mxf.py` is GPL-3.0-only.

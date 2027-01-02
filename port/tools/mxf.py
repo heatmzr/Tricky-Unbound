@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 heatmzr
 """Read SSX Tricky's Xbox rider models (.mxf in char/mdlxbx.big) and export
 them to OBJ (docs/custom-riders.md).
 
 The layout follows the open-source SSX-Library by GlitcherOG
-(FileHandlers/Models/SSXTricky/TrickyXboxMXF.cs, commit 2284c86): credit to it.
+(FileHandlers/Models/SSXTricky/TrickyXboxMXF.cs, commit 2284c86): credit to it. That library is under GPL-3.0, so this file is
+GPL-3.0-only, not MIT as earlier versions of it said.
 
   file header (12 B): version[4], u16 models, u16 0x0C, u32 data offset
   model header (0x18C B) at 0x0C + i*0x18C: name[16], u32 offset (from the
