@@ -22,6 +22,31 @@ static PadLightIn race(int ch, float meter)
     return in;
 }
 static int bright(PadLightOut o) { return o.r + o.g + o.b; }
+/* how bright it looks (Rec. 601 weights), 0..255 */
+static float looks(PadLightOut o) { return 0.299f * o.r + 0.587f * o.g + 0.114f * o.b; }
+
+/* dark-bright swings in what is sent over `ms`: a fall of a quarter from the last
+ * peak, then a rise of a quarter from that low, counts once */
+static int swings(PadLight *st, PadLightIn *in, int mode, uint32_t from, uint32_t ms)
+{
+    PadLightOut o;
+    float hi = -1.0f, lo = 1e9f;
+    int n = 0, falling = 0;
+    uint32_t t;
+    for (t = 0; t < ms; t += 4) {
+        float l;
+        if (!padlight_step(st, in, 1, mode, from + t, &o)) continue;
+        l = looks(o);
+        if (!falling) {
+            if (l > hi) hi = l;
+            else if (l < 0.75f * hi) { falling = 1; lo = l; }
+        } else {
+            if (l < lo) lo = l;
+            else if (l > lo / 0.75f) { n++; falling = 0; hi = l; }
+        }
+    }
+    return n;
+}
 
 int main(void)
 {
@@ -31,6 +56,8 @@ int main(void)
     uint8_t c[3];
     uint32_t t;
     int i, sends, flips, was;
+
+    padlight_song_set(0);                    /* first today's lights; the song's below */
 
     /* off: nothing is ever sent */
     memset(&st, 0, sizeof st);
@@ -181,6 +208,65 @@ int main(void)
             CHECK(flips <= 60, "case %d: %d swings in 10 s", i, flips);
         }
     }
+
+    /* "It's Tricky": the light goes wild while the song plays (a full meter's
+     * Uber window, or TRICKY), never more than 3 swings a second */
+    padlight_song_set(1);
+    {
+        int distinct = 0, k, moved = 0, last = -9;
+        uint8_t seen[64][3];
+        memset(&st, 0, sizeof st);
+        in = race(2, 1.0f); in.uber = 20.0f;
+        for (t = 0; t < 1000; t += 50) {        /* the first look: the wheel goes round */
+            padlight_colour(&st, &in, 1, 1, 80000 + t, &o);
+            for (k = 0; k < distinct; k++)
+                if (abs(seen[k][0] - o.r) + abs(seen[k][1] - o.g) + abs(seen[k][2] - o.b) < 60) break;
+            if (k == distinct && distinct < 64) { seen[distinct][0] = o.r; seen[distinct][1] = o.g; seen[distinct][2] = o.b; distinct++; }
+        }
+        CHECK(distinct >= 6, "song: the wheel goes round, %d distinct colours in 1 s", distinct);
+        {
+            float a = 1e9f, b = 0.0f;               /* the second look swells and fades */
+            for (t = 2000; t < 4000; t += 20) {
+                padlight_colour(&st, &in, 1, 1, 80000 + t, &o);
+                if (bright(o) < a) a = (float)bright(o);
+                if (bright(o) > b) b = (float)bright(o);
+            }
+            CHECK(a < 0.8f * b, "song, second look: brightness moves, %.0f..%.0f", a, b);
+        }
+        for (t = 0; t < 2000; t += 50) {        /* mode 2: the player lights run */
+            padlight_colour(&st, &in, 1, 2, 90000 + t, &o);
+            if (o.lights != last) { moved++; last = o.lights; }
+        }
+        CHECK(moved >= 10, "song, mode 2: the player lights move, %d changes", moved);
+        padlight_colour(&st, &in, 2, 2, 92000, &o);
+        CHECK(o.lights == PADLIGHT_NUMBER, "song with two players: their numbers stay");
+    }
+    for (i = 0; i < 2; i++) {                    /* the Uber window, then TRICKY */
+        memset(&st, 0, sizeof st);
+        in = race(7, 1.0f);
+        if (i == 0) in.uber = 20.0f; else in.letters = 6;
+        flips = swings(&st, &in, 1, 100000, 10000);
+        CHECK(flips < 30, "song %d: %d swings in 10 s (under 3 a second)", i, flips);
+        flips = swings(&st, &in, 2, 120000, 10000);
+        CHECK(flips < 30, "song %d, mode 2: %d swings in 10 s", i, flips);
+    }
+    {                                           /* not while paused, crashed or over the line */
+        memset(&st, 0, sizeof st);
+        in = race(4, 1.0f); in.uber = 20.0f; in.paused = 1;
+        padlight_colour(&st, &in, 1, 1, 130000, &o);
+        padlight_rider_colour(4, c);
+        CHECK(o.r == (int)(c[0] * 0.35f + 0.5f) && o.g == (int)(c[1] * 0.35f + 0.5f), "song, paused: calm");
+        in.paused = 0; in.crashed = 1;
+        padlight_colour(&st, &in, 1, 1, 130100, &o);
+        CHECK(o.r == 90 && o.g == 0 && o.b == 0, "song, crash: the dim red, got %d,%d,%d", o.r, o.g, o.b);
+        in.crashed = 0; in.finished = 1; in.place = 1;
+        padlight_colour(&st, &in, 1, 1, 131000, &o);
+        CHECK(o.r == 255 && o.g == 180 && o.b == 0, "song, finished 1st: gold");
+        in.finished = 0; in.uber = 0.0f; in.meter = 0.5f;
+        padlight_colour(&st, &in, 1, 1, 132000, &o);
+        CHECK(o.r == (int)(c[0] * 0.625f + 0.5f), "song over: the rider's colour by the meter");
+    }
+    padlight_song_set(0);
 
     /* the game side: nothing to send without the game (this build) */
     CHECK(!padlight_for_player(0, 1, 1000, &o), "no game: nothing sent");

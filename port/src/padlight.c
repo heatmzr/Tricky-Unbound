@@ -36,6 +36,15 @@
 #define GOLD_PERIOD_MS  2000u    /* TRICKY's gold shimmer */
 #define PAUSE_MS        250u     /* race ticks stopped this long: paused */
 #define CALM            0.35f    /* menus and pause */
+/* "It's Tricky" plays: from a full boost meter (Rider_AddBoost 0x0329E0 opens the
+ * 20 s Uber window at +0x24 and asks for the song, 0x1155B0 ends it with the
+ * window) and while TRICKY is spelled. Two looks, 2 s each: the colour wheel
+ * going round, then one colour drifting with a soft brightness wave. Both stay
+ * under 3 dark-bright swings a second. */
+#define SONG_PART_MS    2000u    /* each look this long, then the other */
+#define SONG_SPIN_MS    1000u    /* one turn of the wheel: 2 dips a second (blue, red) */
+#define SONG_WAVE_MS     700u    /* the brightness wave of the second look */
+#define SONG_TINT_MS    3000u    /* how fast its colour drifts */
 
 static const uint8_t k_gold[3]   = { 255, 180,   0 };
 static const uint8_t k_silver[3] = { 190, 200, 225 };
@@ -100,6 +109,34 @@ static void hue(float h, uint8_t rgb[3])
     rgb[0] = (uint8_t)(r * 255.0f); rgb[1] = (uint8_t)(g * 255.0f); rgb[2] = (uint8_t)(b * 255.0f);
 }
 
+static int s_song = -1;
+
+int padlight_song(void)
+{
+    if (s_song < 0) {
+        const char *e = getenv("OT_SONG_LIGHTS");
+        s_song = !(e && *e == '0');
+    }
+    return s_song;
+}
+
+void padlight_song_set(int on) { s_song = on != 0; }
+
+/* the song's light: which look by the time since the song began */
+static void song_colour(uint32_t t, int mode, int players, PadLightOut *out)
+{
+    uint8_t c[3];
+    if (t / SONG_PART_MS % 2u == 0u) {
+        hue((float)(t % SONG_SPIN_MS) / (float)SONG_SPIN_MS, c);
+        scaled(c, 1.0f, out);
+    } else {
+        hue((float)(t % SONG_TINT_MS) / (float)SONG_TINT_MS, c);
+        scaled(c, 0.65f + 0.35f * wave(t, SONG_WAVE_MS), out);
+    }
+    if (mode >= 2 && players == 1)                /* the player lights fill up with each wave */
+        out->lights = (int8_t)(t % SONG_WAVE_MS * 5u / SONG_WAVE_MS);
+}
+
 void padlight_colour(PadLight *st, const PadLightIn *in, int players, int mode, uint32_t now, PadLightOut *out)
 {
     uint8_t base[3], c[3];
@@ -112,7 +149,12 @@ void padlight_colour(PadLight *st, const PadLightIn *in, int players, int mode, 
     if (in->racing && tricky && !st->was_tricky) st->tricky_at = now ? now : 1;
     st->was_crashed = in->racing && in->crashed;
     st->was_tricky = in->racing && tricky;
-    if (!in->racing) st->crash_at = st->tricky_at = 0;
+    {
+        int song = in->racing && !in->paused && !in->crashed && !in->finished && (in->uber > 0.0f || tricky);
+        if (song && !st->was_song) st->song_at = now ? now : 1;
+        st->was_song = song;
+    }
+    if (!in->racing) st->crash_at = st->tricky_at = st->song_at = 0;
 
     if (!in->racing || in->paused) {
         scaled(base, CALM, out);
@@ -136,6 +178,10 @@ void padlight_colour(PadLight *st, const PadLightIn *in, int players, int mode, 
     }
     if (st->crash_at && now - st->crash_at < CRASH_MS) {
         scaled(k_crash, 1.0f, out);
+        return;
+    }
+    if (st->was_song && padlight_song()) {
+        song_colour(now - st->song_at, mode, players, out);
         return;
     }
     if (tricky) {

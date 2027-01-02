@@ -14,9 +14,14 @@
  *                    while one player plays (with two or more they keep
  *                    showing the player's number)
  *
+ * While "It's Tricky" plays (a full meter opens the Uber window, or TRICKY
+ * is spelled) the light goes wild instead: the colour wheel and a drifting
+ * colour that swells, 2 s each. OT_SONG_LIGHTS=0 keeps the calm pulse and
+ * the TRICKY colour cycle there.
+ *
  * Gentle on purpose: a change is sent at most 10 times a second and only
- * when the colour really changes; nothing flashes faster than once every
- * 0.4 s. So it can't crowd out the pad's input or rumble.
+ * when the colour really changes; nothing swings between dark and bright
+ * more than 3 times a second. So it can't crowd out the pad's input or rumble.
  *
  * Who calls it: the code that owns each platform's pads, once per pad and
  * poll (pad_sdl.c's pad thread on the PC, ot_phone.c on Android). It sends
@@ -73,8 +78,8 @@ typedef struct {
     int      have;          /* sent at least once */
     PadLightOut last;
     uint32_t sent_at;
-    int      was_crashed, was_tricky;
-    uint32_t crash_at, tricky_at;
+    int      was_crashed, was_tricky, was_song;
+    uint32_t crash_at, tricky_at, song_at;
 } PadLight;
 
 /* What the light is for in (no rate limit): the step below and the tests. */
@@ -98,6 +103,10 @@ int padlight_read(int player, uint32_t now_ms, PadLightIn *in);
  * by player 0..3 (0: none, or no pad). Returns how many have any. */
 int padlight_device_caps(unsigned caps[PADLIGHT_PLAYERS]);
 #endif
+
+/* The song's lights: 1 unless OT_SONG_LIGHTS=0 (read once); _set for the tests. */
+int padlight_song(void);
+void padlight_song_set(int on);
 
 /* padlight_colour, then the limits: 1 when *out is to be sent. */
 int padlight_step(PadLight *st, const PadLightIn *in, int players, int mode, uint32_t now_ms, PadLightOut *out);
