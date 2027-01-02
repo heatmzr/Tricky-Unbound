@@ -345,10 +345,11 @@ static uint32_t extras_page(int first, int end, const char *title)
 static void hook_numply_build(void)
 {
     uint32_t s = g_ecx, list, it;
-    int i, first = -1, end;
+    int i, first = -1, end, rows = 0;
     if (!page_is(s, EX_VT)) { (s_next[4] ? s_next[4] : sub_00097F90)(); return; }
-    list = page_frame(s);
     end = (int)MEM32(s + EX_END);
+    for (i = (int)MEM32(s + EX_FIRST); i < end; i++) rows += shown(i) != 0;
+    list = page_frame(s, rows);
     for (i = (int)MEM32(s + EX_FIRST); i < end; i++) {
         if (!shown(i) || !(it = row_new(FE_TAG_ROW, s, list, FE_ROW_SIZE))) continue;
         row_add(list, it, s + EX_LABEL + 32u * (uint32_t)i, s + EX_ONES, s + EX_GOLD, (uint32_t)i);

@@ -170,7 +170,7 @@ static void hook_numply_build(void)
     uint32_t s = g_ecx, list, it;
     int i;
     if (!page_is(s, CL_VT)) { (s_next[0] ? s_next[0] : sub_00097F90)(); return; }
-    list = page_frame(s);
+    list = page_frame(s, s_n + 1);
     for (i = 0; i <= s_n; i++)
         if ((it = row_new(FE_TAG_ROW, s, list, FE_ROW_SIZE)) != 0)
             row_add(list, it, s + CL_LABEL + 32u * (uint32_t)i, s + CL_ONES, s + CL_GOLD, (uint32_t)i);

@@ -144,11 +144,13 @@ FE_UNUSED static uint32_t page_new(uint32_t vt, uint32_t size, uint32_t onfocus)
     return s;
 }
 
-/* Build, first half: the frame and an empty list (returned). */
-FE_UNUSED static uint32_t page_frame(uint32_t s)
+/* Build, first half: the frame, as tall as `rows` need, and an empty list (returned).
+ * 194 for 2 rows, 30 more for each, as the game's own lists; at most 8 rows' worth, to stay on the screen. */
+FE_UNUSED static uint32_t page_frame(uint32_t s, int rows)
 {
     uint32_t a[3];
-    a[0] = FE_TITLE_ID; a[1] = 0x43420000u; a[2] = 0x000Au;     /* 194.0f; legend: select, back */
+    float h = 134.0f + 30.0f * (float)(rows < 2 ? 2 : rows > 8 ? 8 : rows);
+    a[0] = FE_TITLE_ID; memcpy(&a[1], &h, 4); a[2] = 0x000Au;    /* legend: select, back */
     MEM8(s + 0x18u) = 0;                                         /* no Options here */
     gcall(sub_00087300, s, 3, a);
     return MEM32(s + 0x34u);
