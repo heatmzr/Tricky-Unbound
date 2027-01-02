@@ -18,7 +18,7 @@ one custom course and full races on two mountains. Phone, tablet, Quest and TV b
 - **Controller and stick lights** (`OT_PAD_LIGHTS`, `OT_STICK_LIGHTS`, off by default), with a show while *It's Tricky*
   plays. Not yet tried on a device.
 - **Course packs:** a pack can carry its own light, start gate behaviour and moving parts.
-- **Towards *SSX 3* courses:** the part inside the game that links stretches of an *SSX 3* mountain into a race
+- **Planned: *SSX 3* courses.** Not ready to play. The first part is in: code inside the game that links stretches of an *SSX 3* mountain into a race
   (`XBOX_S3LINK` and `XBOX_S3TEX`, off by default, only tested on Windows). The tools that make a course from your own
   *SSX 3* disc aren't here yet, and no *SSX 3* content is included.
 - **More memory for large courses** on Windows, chosen when building (`-DOT_BIG_ARENA=ON`).
