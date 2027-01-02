@@ -17,8 +17,10 @@ one custom course and full races on two mountains. Phone, tablet, Quest and TV b
 - **Menu touch on Windows** (`OT_TAPMENU=1`), for touch screens. Not yet tried on a device.
 - **Controller and stick lights** (`OT_PAD_LIGHTS`, `OT_STICK_LIGHTS`, off by default), with a show while *It's Tricky*
   plays. Not yet tried on a device.
-- **Course packs:** a pack can carry its own light, start gate behaviour and moving parts. Stretches of a course can be
-  linked while racing (`XBOX_S3LINK`, an experiment, off by default).
+- **Course packs:** a pack can carry its own light, start gate behaviour and moving parts.
+- **Towards *SSX 3* courses:** the part inside the game that links stretches of an *SSX 3* mountain into a race
+  (`XBOX_S3LINK` and `XBOX_S3TEX`, off by default, only tested on Windows). The tools that make a course from your own
+  *SSX 3* disc aren't here yet, and no *SSX 3* content is included.
 - **More memory for large courses** on Windows, chosen when building (`-DOT_BIG_ARENA=ON`).
 - **Two patches for when the game's memory fills up.** With both patches, no freeze in 12 starts and 3 full races with the fault, on one laptop
   and one course.
