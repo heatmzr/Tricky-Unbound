@@ -101,7 +101,7 @@ static const struct { uint32_t ptr; const char *name; } k_names[7] = {
 
 static int  s_state = -1;           /* -1 not read, 0 off, 1 on */
 static char s_name[8] = "Guest";    /* over "Eddie", 8 bytes with its padding */
-static char s_tag[4] = "gst";         /* the letters his files have where Mike\'s have "mmm" */
+static char s_tag[4] = "gst";         /* the letters his files have where Mike's have "mmm" */
 static void (*s_next[12])(void);     /* build, focus, selected, resume, update, announce, speech decoder, race tick, skin matrices */
 static int s_shouts = 1;             /* XBOX_GUEST_SHOUTS=0: only when the game asks, see shouts */
 static volatile uint32_t s_reads;    /* his race lines read so far */

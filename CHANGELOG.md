@@ -12,7 +12,7 @@ one custom course and full races on two mountains. Phone, tablet, Quest and TV b
 ### New
 
 - **Load your own characters:** a folder of your own with several pages of riders in the rider select, each with outfits,
-  boards, size, voice lines and posters. Off unless you set `XBOX_GUEST_RIDER`. Windows only so far. No characters are
+  boards, size, voice lines and posters. Off unless you set `XBOX_GUEST_RIDER`. Only tested on Windows so far. No characters are
   included ([custom riders](docs/custom-riders.md#characters-of-your-own)).
 - **Menu touch on Windows** (`OT_TAPMENU=1`), for touch screens. Not yet tried on a device.
 - **Controller and stick lights** (`OT_PAD_LIGHTS`, `OT_STICK_LIGHTS`, off by default), with a show while *It's Tricky*

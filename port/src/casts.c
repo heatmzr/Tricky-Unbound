@@ -12,13 +12,14 @@
  *                                 <id>_boot.xsh, <id>_face.xsh, <id>_helm.xsh in the folder's archives,
  *                                 her size in <folder>/<id>/size.txt
  *
- *     outfit bob Winter           names the outfit of the character above, or (another id) is one more: files of its own as a
- *     outfit bobtwo Summer        character has, boards and poster are the character's. The seven places of the game's outfit
+ *     outfit ann Winter           names the outfit of the character above, or (another id) is one more: files of its own as a
+ *     outfit anntwo Summer        character has, boards and poster are the character's. The seven places of the game's outfit
  *                                 menu show them in turn; the game only changes pictures there, so the figure is loaded anew.
  *
  * The first page is always the game's own twelve. LT and RT turn the pages: the game's lists get those two
  * buttons and ignore them (docs/re/notes/venue-carousel.md, 1.4). A character stands in for the rider whose
- * place they take: stats, moves, boards and voice stay that rider's, only the look changes. The game finds
+ * place they take: stats and riding moves stay that rider's; the look, and with files for them the boards, voice and
+ * select-screen moves, are the character's. The game finds
  * models and pictures through tables of names, one row per rider (docs/re/notes/characters.md), so a rider's
  * rows are pointed at the character's names and back. All riders have the same bones at rest, and every
  * character's file is built in Eddie's frame, so his mesh names go with it.

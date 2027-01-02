@@ -118,14 +118,15 @@ Tested on Windows only.
 ## Characters of your own
 
 `XBOX_GUEST_RIDER=<folder>` adds characters to the rider select. Unset, the game's own twelve riders are all there is.
-Windows only so far. The tools that make such a folder aren't here yet, so for now this is for people who build their own.
+Only tested on Windows so far. The tools that make such a folder aren't here yet, so for now this is for people who build their own.
 
 - `guest.txt`: line 1, the name shown (at most 5 letters); line 2, optional: the three letters (a-z, 0-9) his files have
   in their names, `gst` without it.
 - `data/char/mdlxbx.big` and `data/char/texxbx.big`: the archives from your own disc plus his files, such as
   `zz_gst_body.mxf`, `zz_gst_head.mxf`, `gst1_suit.xsh`, `gst1_boot.xsh`, `gst1_bord.xsh`, `gst_head.xsh` and `gst_helm.xsh`.
 - `cast.txt`, optional: more pages of characters, turned with LT and RT. The format is at the top of `port/src/casts.c`.
-- Size, voice, board and menu moves are optional files, listed at the top of `port/src/guestrider.c`.
+- Size, voice, board and menu moves are optional files: see the top of `port/src/guestrider.c`, and of
+  `port/src/castvoice.c` for the lines said when a character is picked. Own voices need the game as a disc image.
 
 A character borrows the stats and moves of the rider whose place they take; only looks and voices change. The folder holds
 parts of the game's own archives, so don't share it.
