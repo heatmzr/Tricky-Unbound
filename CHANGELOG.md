@@ -4,7 +4,7 @@
 
 - Now based on OpenTricky 0.1.13, plus the graphics files it published with 0.2.0. For these apps nothing should look or
   play differently: 0.1.13's public changes are in the Windows launcher, and nothing here switches the new graphics code on.
-- What is new in OpenTricky 0.2.0, such as the first *SSX*, is not in its public source, so it is not here.
+- What is new in OpenTricky 0.2.0 and 0.2.1, such as the first *SSX*, is not in its public source, so it is not here.
 
 Everything we had built separately is now in one code base. The Windows build was played on one laptop: the rider select,
 one custom course and full races on two mountains. Phone, tablet, Quest and TV builds of this code are not tested yet.
@@ -15,7 +15,8 @@ one custom course and full races on two mountains. Phone, tablet, Quest and TV b
   boards, size, voice lines and posters. Off unless you set `XBOX_GUEST_RIDER`. Windows only so far. No characters are
   included ([custom riders](docs/custom-riders.md#characters-of-your-own)).
 - **Menu touch on Windows** (`OT_TAPMENU=1`), for touch screens. Not yet tried on a device.
-- **Controller and stick lights** (`OT_PAD_LIGHTS`, `OT_STICK_LIGHTS`, off by default). Not yet tried on a device.
+- **Controller and stick lights** (`OT_PAD_LIGHTS`, `OT_STICK_LIGHTS`, off by default), with a show while *It's Tricky*
+  plays. Not yet tried on a device.
 - **Course packs:** a pack can carry its own light, start gate behaviour and moving parts. Stretches of a course can be
   linked while racing (`XBOX_S3LINK`, an experiment, off by default).
 - **More memory for large courses** on Windows, chosen when building (`-DOT_BIG_ARENA=ON`).
